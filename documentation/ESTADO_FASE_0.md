@@ -9,9 +9,9 @@
 | Instalar Python 3 | ✅ Hecho | Python 3.11.3 (`py`, `C:\Python311`). Ojo: `python`/`pip` apuntan a Python 3.9 de la Microsoft Store |
 | Preparar Visual Studio Code / Antigravity | ✅ Hecho | VS Code 1.144.0 · Antigravity instalado |
 | Instalar Godot 4 | ✅ Hecho | Godot 4.7.2 stable en `D:\Godot\Godot.exe` (no está en el PATH) |
-| Configurar Git y GitHub | 🟡 Parcial | Git 2.37.3 configurado y repo local en `main`. Falta crear y enlazar el repositorio en GitHub |
-| Preparar el proyecto de Supabase | ❌ Pendiente | Crear proyecto, guardar claves en `.env` (nunca en Git) |
-| Comprobar la integración existente entre Supabase y n8n | ❌ Pendiente | Revisar la instancia de n8n y sus credenciales de Supabase |
+| Configurar Git y GitHub | ✅ Hecho | Repo privado https://github.com/Gattex11/IndustrialFactorySimulator (rama `main`) |
+| Preparar el proyecto de Supabase | ✅ Hecho | Proyecto `nhgyzxoetbvsygjprzur` (eu-west-1). Ver `database/documentation/SUPABASE.md` |
+| Comprobar la integración existente entre Supabase y n8n | ✅ Hecho | n8n en Railway (`/healthz` OK), conectado a Supabase. Ver `n8n/README.md` |
 | Organizar la estructura de directorios | ✅ Hecho | Estructura creada con README, ROADMAP y .gitignore |
 
 ## Otras herramientas detectadas
