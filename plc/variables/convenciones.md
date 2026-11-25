@@ -8,31 +8,47 @@ Proyecto: **Industrial Factory Simulator** · PLC: **OpenPLC Runtime v4.3.2** ·
 
 ## 1. Nombres de variables
 
-- Formato: `Prefijo_NombreDescriptivo` en PascalCase, sin tildes ni espacios. Ej.: `PB_Marcha`, `M_Cinta`.
-- Nombres en español, coherentes con el roadmap (`Pulsador_Marcha`, `Motor_Cinta`…). En las máquinas se pueden añadir sufijos de máquina: `Motor_Cinta1`, `Sensor_Entrada_C1`.
+- **Identificadores y comentarios del código en inglés** (proyecto universal). La documentación sigue en español.
+- Formato: `Prefix_DescriptiveName`, palabras en mayúscula inicial separadas por `_`, sin tildes ni espacios. Ej.: `PB_Start`, `Run_Lamp`.
+- Con varias máquinas se añade un sufijo: `Motor_C2`, `S_Entry_C2` (C2 = cinta 2).
 - Una variable = un significado. No reutilizar direcciones para cosas distintas.
-- Lógica de los pulsadores de paro y emergencia: **contacto NC cableado** (la entrada vale `TRUE` en reposo y `FALSE` al pulsar o si se corta el cable). Así un cable roto para la máquina (*fail-safe*).
+- Pulsadores de paro y emergencia en una máquina real: **contacto NC cableado** (vale `TRUE` en reposo y `FALSE` al pulsar o si se corta el cable → la máquina para, *fail-safe*). En el laboratorio sin cableado se tratan como NO y se documenta en el programa (ver `01_start_stop/README.md`).
 
-### Prefijos
+### Prefijos de entradas, órdenes y datos internos
 
-| Prefijo | Significado | Ejemplo |
+| Prefijo | Significado | Origen | Ejemplo |
+|---|---|---|---|
+| `PB_` | Pulsador físico (*push button*) | Cable → `%IX` | `PB_Start`, `PB_Stop` |
+| `CMD_` | Orden remota de software (HMI, Godot, MCP, MES) | Modbus → `%MW` | `CMD_Start`, `CMD_Stop` |
+| `SW_` | Selector / interruptor físico (*switch*) | Cable → `%IX` | `SW_Auto_Mode` |
+| `ES_` | Parada de emergencia (*emergency stop*) | Cable NC → `%IX` | `ES_Main` |
+| `S_` | Sensor digital | Cable → `%IX` | `S_Entry`, `S_Exit` |
+| `AI_` / `AO_` | Entrada / salida analógica | `%IW` / `%QW` | `AI_Level`, `AO_Speed` |
+| `SP_` | Consigna (*setpoint*) | `%MW` | `SP_Speed` |
+| `T_` / `C_` | Instancia de temporizador / contador | interna | `T_Jam`, `C_Parts` |
+| `ALM_` | Alarma | interna o `%QX` | `ALM_Jam` |
+| `STEP_` | Paso de una secuencia | interna o `%MW` | `STEP_Fill` |
+
+### Salidas y estados: nombres descriptivos sin prefijo
+
+Las salidas y los estados se nombran por **lo que son**, sin prefijo críptico: es lo primero que lee cualquiera que mire el programa o el HMI.
+
+| Tipo | Patrón | Ejemplo |
 |---|---|---|
-| `PB_` | Pulsador (*push button*) | `PB_Marcha` |
-| `SW_` | Selector / interruptor | `SW_Modo_Auto` |
-| `ES_` | Parada de emergencia (*emergency stop*) | `ES_Seta` |
-| `S_` | Sensor digital | `S_Entrada` |
-| `AI_` | Entrada analógica | `AI_Temperatura` |
-| `M_` | Motor / actuador de potencia | `M_Cinta` |
-| `Y_` | Válvula / electroválvula | `Y_Cilindro_Avance` |
-| `H_` | Piloto / lámpara / baliza | `H_Marcha`, `H_Alarma` |
-| `AO_` | Salida analógica | `AO_Velocidad` |
-| `MB_` | Marca interna (bit de memoria) | `MB_Enclavamiento` |
-| `MW_` | Palabra de memoria (entero) | `MW_Consigna` |
-| `T_` | Instancia de temporizador | `T_Atasco` |
-| `C_` | Instancia de contador | `C_Piezas` |
-| `ALM_` | Alarma | `ALM_Atasco` |
-| `ST_` | Estado / paso de una secuencia | `ST_Paso` |
-| `CMD_` | Orden remota (HMI, Python, MES) | `CMD_Marcha_HMI` |
+| Motor / actuador | `Motor`, `Motor_<máquina>` | `Motor`, `Motor_C2` |
+| Válvula | `Valve_<función>` | `Valve_Clamp` |
+| Piloto / baliza | `<estado>_Lamp` | `Run_Lamp`, `Alarm_Lamp` |
+| Permiso / condición | `<acción>_Permit`, `<x>_OK` | `Run_Permit` |
+| Contadores de producción | `Count_<qué>` | `Count_Good`, `Count_Reject` |
+
+### PB_ vs CMD_
+
+Un mismo botón puede llegar por dos caminos y **pueden coexistir** en la lógica (`PB_Start OR (CMD_Start = 1)`):
+
+- `PB_` = pulsador físico del cuadro de la máquina, cableado a `%IX`.
+- `CMD_` = orden que llega por red (Modbus). Va en `%MW` porque `%IX` **no se puede escribir por Modbus**. Es `INT` (1 = activa) y quien la envía la devuelve a 0 (pulso).
+
+En el Runtime de Windows no hay entradas físicas: los `PB_` se declaran sin dirección y la máquina se maneja con los `CMD_`.
 
 ---
 
@@ -103,7 +119,7 @@ Fórmula de los bits: `dirección Modbus = byte × 8 + bit` (ej.: `%IX1.3` → 1
 
 Las **entradas `%IX` son de solo lectura por Modbus**. Cuando Python o Godot tengan que "pulsar un botón" o "activar un sensor" (Fases 3 y 4), no podrán escribir en `%IX`. Opciones a decidir en la Fase 3:
 
-1. Usar **órdenes en `%MW100…`** (holding registers 1124…) y que el programa Ladder las combine con las entradas físicas (`PB_Marcha OR CMD_Marcha_HMI`).
+1. ✅ **Elegida:** órdenes `CMD_` en `%MW100…` (holding registers 1124…), combinadas con los pulsadores físicos (`PB_Start OR (CMD_Start = 1)`). Ver `01_start_stop`.
 2. Habilitar los bits de memoria `%MX` como coils en la configuración del plugin (`mx_bits`, desactivado por defecto).
 
 Mientras tanto, en la Fase 1 las entradas `%IX` se fuerzan desde el **debugger del Editor**.
