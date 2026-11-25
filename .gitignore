@@ -1,0 +1,51 @@
+# ===== Secretos (NUNCA subir) =====
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+*.p12
+secrets/
+credentials*.json
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.pyc
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ===== Godot 4 =====
+.godot/
+*.import.bak
+export_presets.cfg
+*.translation
+
+# ===== Node / n8n =====
+node_modules/
+npm-debug.log*
+.n8n/
+
+# ===== OpenPLC (compilados/temporales) =====
+*.o
+build/
+
+# ===== Editores =====
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+
+# ===== Sistema =====
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# ===== Logs =====
+*.log
