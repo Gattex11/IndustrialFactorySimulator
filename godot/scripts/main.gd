@@ -1,5 +1,5 @@
 extends Node3D
-## Escena demo: cinta transportadora conectada al PLC (01_marcha_paro).
+## Escena demo: cinta transportadora conectada al PLC (01_start_stop).
 ## Toda la geometría se crea con primitivas (sin assets externos).
 ## La cinta SOLO se mueve si el PLC informa motor = true.
 
@@ -13,14 +13,14 @@ const PIECE_COUNT := 3
 @onready var plc: Node = $PlcClient
 
 var motor_on := false
-var pilot_on := false
+var lamp_on := false
 var plc_connected := false
 var gateway_connected := false
 
 var _rollers: Array[MeshInstance3D] = []
 var _pieces: Array[MeshInstance3D] = []
 var _motor_shaft: MeshInstance3D
-var _pilot_mat: StandardMaterial3D
+var _lamp_mat: StandardMaterial3D
 var _belt_mat: StandardMaterial3D
 var _belt_offset := 0.0
 
@@ -34,7 +34,7 @@ func _ready() -> void:
 	_build_floor()
 	_build_conveyor()
 	_build_motor()
-	_build_pilot()
+	_build_run_lamp()
 	_build_pieces()
 	_build_camera()
 	_build_hud()
@@ -160,7 +160,7 @@ func _build_motor() -> void:
 	add_child(_motor_shaft)
 	_box(Vector3(0.3, 0.04, 0.04), Vector3(0.12, 0, 0), _mat(Color(0.9, 0.2, 0.1)), _motor_shaft)
 	var label := Label3D.new()
-	label.text = "M_Motor (%QX10.0)"
+	label.text = "Motor (%QX10.0)"
 	label.font_size = 48
 	label.pixel_size = 0.004
 	label.position = body.position + Vector3(0, 0.45, 0.1)
@@ -168,24 +168,24 @@ func _build_motor() -> void:
 	add_child(label)
 
 
-func _build_pilot() -> void:
+func _build_run_lamp() -> void:
 	var post := _mat(Color(0.25, 0.25, 0.27), 0.5, 0.5)
 	var base_pos := Vector3(-BELT_LENGTH / 2 - 0.6, 0, BELT_WIDTH / 2 + 0.6)
 	_box(Vector3(0.08, 1.6, 0.08), base_pos + Vector3(0, 0.8, 0), post)
-	_pilot_mat = _mat(Color(0.05, 0.25, 0.05))
-	_pilot_mat.emission_enabled = true
-	_pilot_mat.emission = Color(0.1, 1.0, 0.2)
-	_pilot_mat.emission_energy_multiplier = 0.0
+	_lamp_mat = _mat(Color(0.05, 0.25, 0.05))
+	_lamp_mat.emission_enabled = true
+	_lamp_mat.emission = Color(0.1, 1.0, 0.2)
+	_lamp_mat.emission_energy_multiplier = 0.0
 	var lamp := MeshInstance3D.new()
 	var sph := SphereMesh.new()
 	sph.radius = 0.14
 	sph.height = 0.28
 	lamp.mesh = sph
-	lamp.material_override = _pilot_mat
+	lamp.material_override = _lamp_mat
 	lamp.position = base_pos + Vector3(0, 1.72, 0)
 	add_child(lamp)
 	var label := Label3D.new()
-	label.text = "H_Marcha (%QX10.1)"
+	label.text = "Run_Lamp (%QX10.1)"
 	label.font_size = 48
 	label.pixel_size = 0.004
 	label.position = base_pos + Vector3(0, 2.05, 0)
@@ -222,7 +222,7 @@ func _build_hud() -> void:
 	panel.add_child(box)
 
 	var title := Label.new()
-	title.text = "Cinta transportadora 1 — 01_marcha_paro"
+	title.text = "Conveyor 1 — 01_start_stop"
 	title.add_theme_font_size_override("font_size", 20)
 	box.add_child(title)
 	_lbl_conn = Label.new()
@@ -237,11 +237,11 @@ func _build_hud() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
-	row.add_child(_make_button("MARCHA", Color(0.1, 0.6, 0.2), "marcha"))
-	row.add_child(_make_button("PARO", Color(0.75, 0.1, 0.1), "paro"))
+	row.add_child(_make_button("START", Color(0.1, 0.6, 0.2), "start"))
+	row.add_child(_make_button("STOP", Color(0.75, 0.1, 0.1), "stop"))
 
 	var note := Label.new()
-	note.text = "Godot solo representa: la cinta se mueve si el PLC dice motor = TRUE."
+	note.text = "Godot only displays: the belt moves only when the PLC says Motor = TRUE."
 	note.add_theme_font_size_override("font_size", 12)
 	note.add_theme_color_override("font_color", Color(0.6, 0.6, 0.6))
 	box.add_child(note)
@@ -268,12 +268,12 @@ func _make_button(text: String, color: Color, action: String) -> Button:
 
 func _refresh_hud() -> void:
 	if not gateway_connected:
-		_lbl_conn.text = "● Pasarela desconectada (¿gateway.py arrancado?)"
+		_lbl_conn.text = "● Gateway disconnected (is gateway.py running?)"
 	elif not plc_connected:
-		_lbl_conn.text = "● Pasarela OK, PLC sin conexión (¿Runtime en marcha?)"
+		_lbl_conn.text = "● Gateway OK, PLC not connected (is the Runtime running?)"
 	else:
-		_lbl_conn.text = "● PLC conectado (Modbus TCP 502)"
-	_lbl_motor.text = "Motor: EN MARCHA" if motor_on else "Motor: PARADO"
+		_lbl_conn.text = "● PLC connected (Modbus TCP 502)"
+	_lbl_motor.text = "Motor: RUNNING" if motor_on else "Motor: STOPPED"
 	_lbl_motor.add_theme_color_override("font_color", Color(0.3, 1, 0.4) if motor_on else Color(1, 0.45, 0.4))
 
 
@@ -283,23 +283,23 @@ func _on_gateway(connected: bool) -> void:
 	if not connected:
 		plc_connected = false
 		motor_on = false
-		pilot_on = false
+		lamp_on = false
 	_refresh_hud()
 
 
 func _on_state(s: Dictionary) -> void:
 	plc_connected = bool(s.get("plc_connected", false))
 	motor_on = plc_connected and bool(s.get("motor", false))
-	pilot_on = plc_connected and bool(s.get("pilot", false))
-	_lbl_detail.text = "CMD_Marcha=%d  CMD_Paro=%d  SW_Sin_Cableado=%d" % [
-		int(s.get("cmd_marcha", 0)), int(s.get("cmd_paro", 0)), int(s.get("sw_sin_cableado", 0))]
+	lamp_on = plc_connected and bool(s.get("run_lamp", false))
+	_lbl_detail.text = "CMD_Start=%d  CMD_Stop=%d  Run_Permit=%s" % [
+		int(s.get("cmd_start", 0)), int(s.get("cmd_stop", 0)), str(bool(s.get("run_permit", false))).to_upper()]
 	_refresh_hud()
 
 
 # ------------------------------------------------------------------ animación
 func _process(delta: float) -> void:
-	_pilot_mat.emission_energy_multiplier = 3.0 if pilot_on else 0.0
-	_pilot_mat.albedo_color = Color(0.2, 0.9, 0.3) if pilot_on else Color(0.05, 0.25, 0.05)
+	_lamp_mat.emission_energy_multiplier = 3.0 if lamp_on else 0.0
+	_lamp_mat.albedo_color = Color(0.2, 0.9, 0.3) if lamp_on else Color(0.05, 0.25, 0.05)
 	if not motor_on:
 		return
 	var dx := BELT_SPEED * delta

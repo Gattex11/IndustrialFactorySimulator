@@ -2,7 +2,9 @@
 
 Serie de 12 ejercicios progresivos para **OpenPLC Editor 4.3.5** + **Runtime v4.3.2**.
 Convenciones de nombres y direcciones: [`../variables/convenciones.md`](../variables/convenciones.md).
-Todos los ejercicios usan la zona de pruebas `%IX10.x` / `%QX10.x` para no chocar con las máquinas futuras.
+Todos los ejercicios usan la zona de pruebas `%QX10.x` / `%MW100…` para no chocar con las máquinas futuras.
+
+> ⚠️ **Actualización 25/11/2026** (aprendido con E05): en el Runtime de Windows **no hay entradas físicas**, y el Editor 4.3.5 no compila variables en `%IX` sin un "productor". Por eso, al hacer cada ejercicio se adapta al esquema de [`01_start_stop`](../programs/01_start_stop/README.md): identificadores en **inglés**, pulsadores físicos `PB_` **sin dirección** y órdenes remotas `CMD_` en `%MW` (escribibles por Modbus), y un servidor Modbus en el proyecto. Los ejercicios E01–E04 y E06–E12 de abajo aún usan la notación antigua (`%IX`, nombres en español) y se migrarán al hacerlos.
 
 ---
 
@@ -100,29 +102,27 @@ Todos los ejercicios usan la zona de pruebas `%IX10.x` / `%QX10.x` para no choca
 
 ---
 
-## E05 — Enclavamiento marcha/paro (autorretención)
+## E05 — Enclavamiento start/stop (seal-in / autorretención) ✅
 
-**Objetivo:** el circuito más importante de la automatización. Proyecto de referencia: [`../programs/01_marcha_paro/`](../programs/01_marcha_paro/).
+**Objetivo:** el circuito más importante de la automatización. Proyecto completo, probado y explicado en [`../programs/01_start_stop/`](../programs/01_start_stop/README.md) (incluye la diferencia `PB_` / `CMD_` y por qué el paro real es NC).
 
 | Variable | Tipo | Dirección | Nota |
 |---|---|---|---|
-| `PB_Marcha` | BOOL | `%IX10.0` | NA |
-| `PB_Paro` | BOOL | `%IX10.1` | **NC cableado** (TRUE en reposo) |
-| `M_Motor` | BOOL | `%QX10.0` | |
-| `H_Marcha` | BOOL | `%QX10.1` | piloto verde |
+| `PB_Start` | BOOL | — | Pulsador físico (NO) |
+| `PB_Stop` | BOOL | — | Pulsador físico (lab: NO; real: NC) |
+| `CMD_Start` | INT | `%MW100` | Orden remota: 1 = marcha |
+| `CMD_Stop` | INT | `%MW101` | Orden remota: 1 = paro |
+| `Motor` | BOOL | `%QX10.0` | Motor de la cinta |
+| `Run_Lamp` | BOOL | `%QX10.1` | Piloto verde |
+| `Run_Permit` | BOOL | `%QX10.2` | Sin paro activo |
 
-**Ladder:**
-- Rung 1: `--+--| |-- PB_Marcha --+--| |-- PB_Paro ------( ) M_Motor`
-  `  +--| |-- M_Motor ----+` (autorretención en paralelo con la marcha)
-- Rung 2: `--| |-- M_Motor ------( ) H_Marcha`
+```iecst
+Run_Permit := NOT PB_Stop AND (CMD_Stop = 0);
+Motor := (PB_Start OR (CMD_Start = 1) OR Motor) AND Run_Permit;
+Run_Lamp := Motor;
+```
 
-**Prueba:**
-1. Fuerza `PB_Paro = TRUE` (reposo del NC).
-2. Pulsa y suelta `PB_Marcha` → el motor se queda en marcha.
-3. Pon `PB_Paro = FALSE` → el motor para y no vuelve al soltar.
-4. Con `PB_Paro = FALSE`, pulsa `PB_Marcha` → no arranca (**el paro tiene prioridad**).
-
-**Resultado esperado:** marcha memorizada, paro prioritario, y si "se corta el cable" del paro (FALSE) la máquina para (*fail-safe*).
+**Resultado esperado:** marcha memorizada, paro prioritario, y el motor no rearranca solo tras un paro.
 
 ---
 
@@ -294,7 +294,7 @@ Todos los ejercicios usan la zona de pruebas `%IX10.x` / `%QX10.x` para no choca
 - [ ] E02 Contactos NA y NC
 - [ ] E03 Bobinas (normal, negada, Set/Reset)
 - [ ] E04 AND y OR
-- [x] E05 Enclavamiento marcha/paro (25/11/2026: probado en Editor, MCP y Godot)
+- [x] E05 Enclavamiento start/stop — `01_start_stop` (25/11/2026: probado en Editor, MCP y Godot)
 - [ ] E06 TON
 - [ ] E07 TOF
 - [ ] E08 CTU

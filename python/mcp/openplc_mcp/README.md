@@ -50,23 +50,21 @@ OPENPLC_USER=claude_mcp
 OPENPLC_PASSWORD=...
 ```
 
-## Prueba realizada (25/11/2026) — `01_marcha_paro/marcha_paro_sim.st`
+## Prueba realizada (25/11/2026) — `01_start_stop/start_stop.st`
 
-| Paso | Acción por Modbus | Motor (`%QX10.0`) |
+| Paso | Acción por Modbus | `Motor` (`%QX10.0`) |
 |---|---|---|
-| 0 | inicio (paro sin cablear = pulsado) | FALSE |
-| 1 | `%MW102=1` (simular NC en reposo) | FALSE |
-| 2 | `%MW100=1` (pulsar marcha) | **TRUE** |
-| 3 | `%MW100=0` (soltar marcha) | **TRUE** (enclavado) |
-| 4 | `%MW101=1` (pulsar paro) | FALSE |
-| 5 | `%MW101=0` (soltar paro) | FALSE (no rearranca) |
-| 6 | paro + marcha a la vez | FALSE (paro prioritario) |
+| 1 | `%MW100=1` (`CMD_Start`) | **TRUE** |
+| 2 | `%MW100=0` | **TRUE** (enclavado) |
+| 3 | `%MW101=1` (`CMD_Stop`) | FALSE |
+| 4 | `%MW101=0` | FALSE (no rearranca) |
+| 5 | Start y Stop a la vez | FALSE (paro prioritario) |
 
-✅ Comportamiento correcto.
+✅ Verificado también por el canal de debug del Runtime (el mismo que usa el Editor).
 
 ## Límites y seguridad
 
 - Solo para el **laboratorio local**. El usuario `claude_mcp` es administrador del Runtime local.
-- Las entradas `%IX` no se pueden escribir por Modbus: los programas de simulación aceptan órdenes en `%MW100…`.
+- Las entradas `%IX` no se pueden escribir por Modbus: las órdenes remotas (`CMD_`) van en `%MW100…` (ver `01_start_stop/README.md`).
 - Cargar un programa **sustituye** el que hubiera en el Runtime y lo detiene mientras compila.
 - La IA nunca es la barrera de seguridad: emergencias y enclavamientos críticos van en el PLC (y en hardware real, en relés de seguridad).
