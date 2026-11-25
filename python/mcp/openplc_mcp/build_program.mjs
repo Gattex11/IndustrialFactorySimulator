@@ -66,11 +66,43 @@ const incSrc = path.join(editorRes, "strucpp", "runtime", "include");
 const incDst = path.join(outDir, "strucpp_runtime", "include");
 fs.cpSync(incSrc, incDst, { recursive: true });
 
-// Plugin Modbus TCP esclavo (conf/ activa el plugin en el Runtime)
+// defines.h: el shim del Runtime (runtime_v4_entry.cpp) exige PROGRAM_MD5
+write("defines.h", `#pragma once\n#define PROGRAM_MD5 "${md5}"\n`);
+
+// Plugin Modbus TCP esclavo: el Runtime activa el plugin cuyo nombre coincide
+// con el del archivo en conf/ (modbus_slave.json -> plugin "modbus_slave")
 fs.mkdirSync(path.join(outDir, "conf"), { recursive: true });
 write(
-  path.join("conf", "modbus_slave_config.json"),
-  JSON.stringify({ network_configuration: { host: "0.0.0.0", port: modbusPort } }, null, 2),
+  path.join("conf", "modbus_slave.json"),
+  JSON.stringify(
+    {
+      network_configuration: { host: "0.0.0.0", port: modbusPort },
+      // Mapa fijo (compatible v3): HR 0-1023 = %QW, HR 1024-2047 = %MW
+      buffer_mapping: {
+        holding_registers: { qw_count: 1024, mw_count: 1024, md_count: 0, ml_count: 0 },
+        coils: { qx_bits: 8192, mx_bits: 0 },
+        discrete_inputs: { ix_bits: 8192 },
+        input_registers: { iw_count: 1024 },
+      },
+    },
+    null,
+    2,
+  ),
+);
+
+// image.conf: reserva el tamaño completo de cada tabla para que el mapa Modbus
+// no se encoja ni se desplace según las variables que use cada programa.
+write(
+  "image.conf",
+  [
+    "format_version=2",
+    "bool_input=8192 bits",
+    "bool_output=8192 bits",
+    "int_input=1024 words",
+    "int_output=1024 words",
+    "int_memory=1024 words",
+    "",
+  ].join("\n"),
 );
 
 for (const w of result.warnings || []) console.error("AVISO:", w.message);
