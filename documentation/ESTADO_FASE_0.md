@@ -4,8 +4,8 @@
 
 | Tarea del roadmap | Estado | Detalle |
 |---|---|---|
-| Instalar y configurar OpenPLC Editor v4 | ❌ Pendiente | No está instalado en el equipo |
-| Comprobar posibilidades del Runtime y comunicación externa | ❌ Pendiente | Depende de OpenPLC (Modbus TCP, puertos, mapa de registros) |
+| Instalar y configurar OpenPLC Editor v4 | ✅ Hecho | Editor 4.3.5 + Runtime v4.3.2 (ver `plc/documentation/INSTALACION_OPENPLC.md`) |
+| Comprobar posibilidades del Runtime y comunicación externa | 🟡 Parcial | API en 8443 verificada. Modbus TCP (502) pendiente de probar con el primer programa |
 | Instalar Python 3 | ✅ Hecho | Python 3.11.3 (`py`, `C:\Python311`). Ojo: `python`/`pip` apuntan a Python 3.9 de la Microsoft Store |
 | Preparar Visual Studio Code / Antigravity | ✅ Hecho | VS Code 1.144.0 · Antigravity instalado |
 | Instalar Godot 4 | ✅ Hecho | Godot 4.7.2 stable en `D:\Godot\Godot.exe` (no está en el PATH) |
