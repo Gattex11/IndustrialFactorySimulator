@@ -49,3 +49,6 @@ Desktop.ini
 
 # ===== Logs =====
 *.log
+
+# ===== Herramientas descargadas (no versionar) =====
+tools/
