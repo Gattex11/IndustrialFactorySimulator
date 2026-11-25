@@ -14,6 +14,12 @@ OpenPLC Runtime (01_start_stop)  ⇄ Modbus TCP 502 ⇄  python/gateway/gateway.
 - Cuenta atrás "WARNING: starting in 3…2…1" en el HUD (`Warning_ET_ms`, `%MW110`, programa 02).
 - HUD: estado de conexión, estado del motor, valores de `CMD_Start`/`CMD_Stop`/`Run_Permit` y botones **START** / **STOP**. Textos del HUD en inglés.
 
+- **Cuadro eléctrico** junto a la cinta (`scripts/cabinet.gd`): Q0, F0, F1, KM1, T1, K0, PLC A1 con LEDs de salida y bornero X1. Cables con colores normativos que **brillan cuando tienen tensión** (los del motor solo con KM1 cerrado). El contactor hace "clac" al cerrar/abrir.
+- Panel **ELECTRICAL** (abajo a la derecha): carga de la fuente de 24 V, corriente del motor por fase (con pico de arranque), potencia total y estado de KM1. Datos del modelo `python/electrical/model.py` (bloque `electrical` del JSON).
+- Botón **VIEW** o teclas **C / Tab**: cambia entre la vista de la cinta y la del cuadro (con leyenda de cada aparato).
+
+![Vista cinta](../electrical/img/godot_conveyor.png)
+
 **Godot solo representa**: la cinta se mueve únicamente si el PLC informa `motor = true`. Los botones envían una orden a la pasarela, que da un pulso en `CMD_Start` (`%MW100`) o `CMD_Stop` (`%MW101`); el PLC decide.
 
 ## Cómo lanzarlo
