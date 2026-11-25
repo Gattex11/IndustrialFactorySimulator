@@ -32,4 +32,5 @@ Motor := (T_Warning.Q OR Motor) AND Run_Permit;
 Warning_Horn := Start_Request AND NOT Motor;
 Warning_ET_ms := TIME_TO_INT(T_Warning.ET);
 Run_Lamp := Motor;
+
 END_PROGRAM

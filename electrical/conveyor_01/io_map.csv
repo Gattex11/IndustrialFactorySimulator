@@ -1,0 +1,13 @@
+tag,plc_address_real,lab_address_now,direction,device_ref,device,terminals,contact,voltage,program_variable,description
+PB_Start,%IX0.0,(none),input,S1,Start push button (green),13-14,NO,24 V DC,PB_Start,TRUE while pressed
+PB_Stop,%IX0.1,(none),input,S2,Stop push button (red),21-22,NC,24 V DC,PB_Stop,TRUE at rest; FALSE when pressed or cable cut (fail-safe). Real logic: Run_Permit := PB_Stop AND ...
+ES_Ok,%IX0.2,(none),input,K0,Safety relay auxiliary contact (fed by E-stop S0),13-14,NO,24 V DC,ES_Ok (new),TRUE when the emergency circuit is OK. Safety itself is done by K0 in hardware
+OL_Tripped,%IX1.0,(none),input,F1,Motor protection switch auxiliary contact,13-14,NO,24 V DC,OL_Tripped (new),TRUE when the motor protection has tripped (overload)
+KM1_Feedback,%IX1.1,(none),input,KM1,Contactor auxiliary contact,13-14,NO,24 V DC,KM1_Feedback (new),TRUE when the contactor is really closed
+S_Entry,%IX1.2,(none),input,B1,Inductive/photoelectric sensor PNP (belt entry),BN/BK/BU,NO,24 V DC,S_Entry (phase 2),TRUE when a part is detected at the entry
+S_Exit,%IX1.3,(none),input,B2,Inductive/photoelectric sensor PNP (belt exit),BN/BK/BU,NO,24 V DC,S_Exit (phase 2),TRUE when a part is detected at the exit
+Run_Lamp,%QX0.0,%QX10.1,output,H1,Green LED pilot lamp,X1-X2,-,24 V DC,Run_Lamp,ON while the motor runs
+Warning_Horn,%QX0.1,%QX10.3,output,H2,Orange flashing beacon + horn,X1-X2,-,24 V DC,Warning_Horn,ON during the start warning (program 02)
+Motor,%QX1.0,%QX10.0,output,KM1,Contactor coil (through safety contact K0 13-14),A1-A2,-,24 V DC,Motor,Energises KM1 -> 400 V AC to motor M1
+CMD_Start,(network),%MW100,remote,-,Remote start command (HMI / Godot / MCP),-,-,-,CMD_Start,1 = start (Modbus HR 1124)
+CMD_Stop,(network),%MW101,remote,-,Remote stop command (HMI / Godot / MCP),-,-,-,CMD_Stop,1 = stop (Modbus HR 1125)
