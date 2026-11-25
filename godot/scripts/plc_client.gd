@@ -1,0 +1,55 @@
+extends Node
+## Cliente WebSocket de la pasarela Python (ws://127.0.0.1:8765).
+## Recibe el estado del PLC en JSON y envía órdenes del HMI.
+## Godot solo representa: nunca decide el estado de la máquina.
+
+signal state_received(state: Dictionary)
+signal connection_changed(connected: bool)
+
+@export var url := "ws://127.0.0.1:8765"
+@export var reconnect_delay := 2.0
+
+var _ws := WebSocketPeer.new()
+var _connected := false
+var _retry_timer := 0.0
+
+
+func _ready() -> void:
+	_connect()
+
+
+func _connect() -> void:
+	_ws = WebSocketPeer.new()
+	var err := _ws.connect_to_url(url)
+	if err != OK:
+		push_warning("PLC client: no se pudo iniciar la conexión (%s)" % err)
+
+
+func _process(delta: float) -> void:
+	_ws.poll()
+	var st := _ws.get_ready_state()
+	if st == WebSocketPeer.STATE_OPEN:
+		if not _connected:
+			_connected = true
+			connection_changed.emit(true)
+		while _ws.get_available_packet_count() > 0:
+			var data = JSON.parse_string(_ws.get_packet().get_string_from_utf8())
+			if typeof(data) == TYPE_DICTIONARY and data.get("type") == "state":
+				state_received.emit(data)
+	elif st == WebSocketPeer.STATE_CLOSED:
+		if _connected:
+			_connected = false
+			connection_changed.emit(false)
+		_retry_timer += delta
+		if _retry_timer >= reconnect_delay:
+			_retry_timer = 0.0
+			_connect()
+
+
+func send_command(action: String) -> void:
+	if _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_ws.send_text(JSON.stringify({"type": "command", "action": action}))
+
+
+func is_gateway_connected() -> bool:
+	return _connected
