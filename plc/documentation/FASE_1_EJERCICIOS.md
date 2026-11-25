@@ -126,7 +126,9 @@ Run_Lamp := Motor;
 
 ---
 
-## E06 — Temporizador TON (retardo a la conexión)
+## E06 — Temporizador TON (retardo a la conexión) ✅
+
+> Hecho como **aviso de arranque** en [`../programs/02_start_warning/`](../programs/02_start_warning/README.md) (identificadores en inglés). El ejemplo de abajo es la versión mínima original.
 
 **Objetivo:** usar el bloque `TON` (IN, PT → Q, ET).
 
@@ -295,7 +297,7 @@ Run_Lamp := Motor;
 - [ ] E03 Bobinas (normal, negada, Set/Reset)
 - [ ] E04 AND y OR
 - [x] E05 Enclavamiento start/stop — `01_start_stop` (25/11/2026: probado en Editor, MCP y Godot)
-- [ ] E06 TON
+- [x] E06 TON — `02_start_warning` (25/11/2026: aviso de arranque de 3 s, probado por Modbus y Godot)
 - [ ] E07 TOF
 - [ ] E08 CTU
 - [ ] E09 Comparaciones

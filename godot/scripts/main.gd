@@ -14,6 +14,11 @@ const PIECE_COUNT := 3
 
 var motor_on := false
 var lamp_on := false
+var horn_on := false            # Warning_Horn (%QX10.3), solo en 02_start_warning
+var warning_ms := 0
+var _horn_mat: StandardMaterial3D
+var _lbl_warning: Label
+var _blink_t := 0.0
 var plc_connected := false
 var gateway_connected := false
 
@@ -188,9 +193,31 @@ func _build_run_lamp() -> void:
 	label.text = "Run_Lamp (%QX10.1)"
 	label.font_size = 48
 	label.pixel_size = 0.004
-	label.position = base_pos + Vector3(0, 2.05, 0)
+	label.position = base_pos + Vector3(0.45, 1.72, 0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(label)
+	# Baliza naranja de aviso de arranque (Warning_Horn). La baliza real parpadea
+	# por sí sola: el PLC solo la enciende; el parpadeo es parte del dibujo.
+	_horn_mat = _mat(Color(0.3, 0.15, 0.02))
+	_horn_mat.emission_enabled = true
+	_horn_mat.emission = Color(1.0, 0.55, 0.0)
+	_horn_mat.emission_energy_multiplier = 0.0
+	var beacon := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.1
+	cyl.bottom_radius = 0.13
+	cyl.height = 0.22
+	beacon.mesh = cyl
+	beacon.material_override = _horn_mat
+	beacon.position = base_pos + Vector3(0, 2.0, 0)
+	add_child(beacon)
+	var hlabel := Label3D.new()
+	hlabel.text = "Warning_Horn (%QX10.3)"
+	hlabel.font_size = 48
+	hlabel.pixel_size = 0.004
+	hlabel.position = base_pos + Vector3(0, 2.35, 0)
+	hlabel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(hlabel)
 
 
 func _build_pieces() -> void:
@@ -222,7 +249,7 @@ func _build_hud() -> void:
 	panel.add_child(box)
 
 	var title := Label.new()
-	title.text = "Conveyor 1 — 01_start_stop"
+	title.text = "Conveyor 1 — PLC demo (01_start_stop / 02_start_warning)"
 	title.add_theme_font_size_override("font_size", 20)
 	box.add_child(title)
 	_lbl_conn = Label.new()
@@ -230,6 +257,10 @@ func _build_hud() -> void:
 	_lbl_motor = Label.new()
 	_lbl_motor.add_theme_font_size_override("font_size", 22)
 	box.add_child(_lbl_motor)
+	_lbl_warning = Label.new()
+	_lbl_warning.add_theme_font_size_override("font_size", 22)
+	_lbl_warning.add_theme_color_override("font_color", Color(1.0, 0.65, 0.1))
+	box.add_child(_lbl_warning)
 	_lbl_detail = Label.new()
 	_lbl_detail.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
 	box.add_child(_lbl_detail)
@@ -275,6 +306,11 @@ func _refresh_hud() -> void:
 		_lbl_conn.text = "● PLC connected (Modbus TCP 502)"
 	_lbl_motor.text = "Motor: RUNNING" if motor_on else "Motor: STOPPED"
 	_lbl_motor.add_theme_color_override("font_color", Color(0.3, 1, 0.4) if motor_on else Color(1, 0.45, 0.4))
+	if horn_on:
+		var left := maxf(0.0, 3.0 - warning_ms / 1000.0)
+		_lbl_warning.text = "WARNING: starting in %d…" % ceili(left)
+	else:
+		_lbl_warning.text = ""
 
 
 # ------------------------------------------------------------------ datos PLC
@@ -284,6 +320,7 @@ func _on_gateway(connected: bool) -> void:
 		plc_connected = false
 		motor_on = false
 		lamp_on = false
+		horn_on = false
 	_refresh_hud()
 
 
@@ -291,6 +328,8 @@ func _on_state(s: Dictionary) -> void:
 	plc_connected = bool(s.get("plc_connected", false))
 	motor_on = plc_connected and bool(s.get("motor", false))
 	lamp_on = plc_connected and bool(s.get("run_lamp", false))
+	horn_on = plc_connected and bool(s.get("warning_horn", false))   # no existe en 01 -> false
+	warning_ms = int(s.get("warning_ms", 0))
 	_lbl_detail.text = "CMD_Start=%d  CMD_Stop=%d  Run_Permit=%s" % [
 		int(s.get("cmd_start", 0)), int(s.get("cmd_stop", 0)), str(bool(s.get("run_permit", false))).to_upper()]
 	_refresh_hud()
@@ -300,6 +339,10 @@ func _on_state(s: Dictionary) -> void:
 func _process(delta: float) -> void:
 	_lamp_mat.emission_energy_multiplier = 3.0 if lamp_on else 0.0
 	_lamp_mat.albedo_color = Color(0.2, 0.9, 0.3) if lamp_on else Color(0.05, 0.25, 0.05)
+	_blink_t += delta
+	var flash := horn_on and fmod(_blink_t, 0.5) < 0.25
+	_horn_mat.emission_energy_multiplier = 4.0 if flash else 0.0
+	_horn_mat.albedo_color = Color(1.0, 0.6, 0.1) if flash else Color(0.3, 0.15, 0.02)
 	if not motor_on:
 		return
 	var dx := BELT_SPEED * delta

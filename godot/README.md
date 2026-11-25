@@ -10,14 +10,15 @@ OpenPLC Runtime (01_start_stop)  ⇄ Modbus TCP 502 ⇄  python/gateway/gateway.
 
 - Cinta con banda, rodillos, patas y 3 piezas que avanzan y se reciclan.
 - Motor verde con eje que gira (`Motor`, `%QX10.0`).
-- Piloto verde en un poste (`Run_Lamp`, `%QX10.1`).
+- Piloto verde en un poste (`Run_Lamp`, `%QX10.1`) y, encima, baliza naranja que parpadea durante el aviso de arranque (`Warning_Horn`, `%QX10.3`, programa 02).
+- Cuenta atrás "WARNING: starting in 3…2…1" en el HUD (`Warning_ET_ms`, `%MW110`, programa 02).
 - HUD: estado de conexión, estado del motor, valores de `CMD_Start`/`CMD_Stop`/`Run_Permit` y botones **START** / **STOP**. Textos del HUD en inglés.
 
 **Godot solo representa**: la cinta se mueve únicamente si el PLC informa `motor = true`. Los botones envían una orden a la pasarela, que da un pulso en `CMD_Start` (`%MW100`) o `CMD_Stop` (`%MW101`); el PLC decide.
 
 ## Cómo lanzarlo
 
-1. **Un solo** OpenPLC Runtime en marcha, con `01_start_stop` cargado y en RUN.
+1. **Un solo** OpenPLC Runtime en marcha, con `01_start_stop` o `02_start_warning` cargado y en RUN (Godot sirve para los dos).
 2. Doble clic en `lanzar_demo.bat` (raíz del proyecto) → arranca la pasarela. Debe decir `Modbus conectado`.
 3. Abrir `D:\Godot\Godot.exe` → **Importar** → elegir `D:\IndustrialFactorySimulator\godot\project.godot` → **Importar y editar**.
 4. Pulsar **F5** (Ejecutar proyecto).
@@ -30,7 +31,7 @@ Se puede pulsar también desde el debugger del OpenPLC Editor o con el MCP: Godo
 Estado (pasarela → Godot, cada ~100 ms):
 
 ```json
-{"type":"state","plc_connected":true,"motor":true,"run_lamp":true,"run_permit":true,"cmd_start":0,"cmd_stop":0,"ts":1795637520.5}
+{"type":"state","plc_connected":true,"motor":false,"run_lamp":false,"run_permit":true,"warning_horn":true,"warning_ms":1440,"cmd_start":0,"cmd_stop":0,"ts":1795637520.5}
 ```
 
 Órdenes (Godot → pasarela):

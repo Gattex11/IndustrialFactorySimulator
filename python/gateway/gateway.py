@@ -7,7 +7,8 @@
 Mapa (ver plc/variables/convenciones.md):
   %QX10.0 Motor      -> coil 80        %MW100 CMD_Start -> HR 1124
   %QX10.1 Run_Lamp   -> coil 81        %MW101 CMD_Stop  -> HR 1125
-  %QX10.2 Run_Permit -> coil 82
+  %QX10.2 Run_Permit -> coil 82        %MW110 Warning_ET_ms -> HR 1134  (02_start_warning)
+  %QX10.3 Warning_Horn -> coil 83 (02_start_warning)
 
 Uso:  python\\.venv\\Scripts\\python.exe python\\gateway\\gateway.py
 """
@@ -40,7 +41,8 @@ log = logging.getLogger("gateway")
 
 clients: set = set()
 state: dict = {"type": "state", "plc_connected": False, "motor": False, "run_lamp": False,
-               "run_permit": False, "cmd_start": 0, "cmd_stop": 0, "ts": 0.0}
+               "run_permit": False, "warning_horn": False, "warning_ms": 0,
+               "cmd_start": 0, "cmd_stop": 0, "ts": 0.0}
 mb: AsyncModbusTcpClient  # se crea dentro del bucle asyncio (main)
 mb_lock: asyncio.Lock
 
@@ -62,12 +64,15 @@ async def poll_plc() -> None:
         try:
             async with mb_lock:
                 if await ensure_connected():
-                    coils = await mb.read_coils(COIL_MOTOR, count=3)
-                    regs = await mb.read_holding_registers(HR_CMD_START, count=2)
+                    # %QX10.0..10.3 y %MW100..%MW110 (en 01_start_stop los que no se usan valen 0)
+                    coils = await mb.read_coils(COIL_MOTOR, count=4)
+                    regs = await mb.read_holding_registers(HR_CMD_START, count=11)
                     if coils.isError() or regs.isError():
                         raise RuntimeError(f"respuesta Modbus con error: {coils} {regs}")
-                    state.update(plc_connected=True, motor=bool(coils.bits[0]), run_lamp=bool(coils.bits[1]), run_permit=bool(coils.bits[2]),
-                                 cmd_start=regs.registers[0], cmd_stop=regs.registers[1])
+                    state.update(plc_connected=True, motor=bool(coils.bits[0]), run_lamp=bool(coils.bits[1]),
+                                 run_permit=bool(coils.bits[2]), warning_horn=bool(coils.bits[3]),
+                                 cmd_start=regs.registers[0], cmd_stop=regs.registers[1],
+                                 warning_ms=regs.registers[10])
                 else:
                     state["plc_connected"] = False
         except Exception as e:  # noqa: BLE001
