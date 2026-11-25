@@ -30,6 +30,21 @@ var _belt_mat: StandardMaterial3D
 var _belt_offset := 0.0
 
 var _lbl_conn: Label
+# Capa eléctrica (armario + panel)
+const CabinetScript := preload("res://scripts/cabinet.gd")
+var _cabinet: Node3D
+var _cam_main: Camera3D
+var _cam_cab: Camera3D
+var _view_cab := false
+var _btn_view: Button
+var _lbl_el_dc: Label
+var _bar_dc: ProgressBar
+var _lbl_el_motor: Label
+var _bar_motor: ProgressBar
+var _lbl_el_total: Label
+var _lbl_el_km1: Label
+var _legend_panel: PanelContainer
+var _hud_compact: Array[Control] = []   # se ocultan en la vista del cuadro
 var _lbl_motor: Label
 var _lbl_detail: Label
 
@@ -41,11 +56,14 @@ func _ready() -> void:
 	_build_motor()
 	_build_run_lamp()
 	_build_pieces()
+	_build_cabinet()
 	_build_camera()
 	_build_hud()
 	plc.state_received.connect(_on_state)
 	plc.connection_changed.connect(_on_gateway)
 	_refresh_hud()
+	if "--cabinet" in OS.get_cmdline_user_args():   # p. ej. Godot.exe --path . -- --cabinet
+		_toggle_view()
 
 
 # ------------------------------------------------------------------ materiales
@@ -229,12 +247,44 @@ func _build_pieces() -> void:
 		_pieces.append(p)
 
 
+func _build_cabinet() -> void:
+	_cabinet = CabinetScript.new()
+	add_child(_cabinet)
+	_cabinet.position = Vector3(-7.0, 0, -0.6)
+	_cabinet.rotation_degrees = Vector3(0, 30, 0)
+	var motor_pos := Vector3(BELT_LENGTH / 2 - 0.1, BELT_HEIGHT - 0.1, BELT_WIDTH / 2 + 0.45)
+	var post_pos := Vector3(-BELT_LENGTH / 2 - 0.6, 0, BELT_WIDTH / 2 + 0.6)
+	_cabinet.build(motor_pos, post_pos)
+
+
 func _build_camera() -> void:
-	var cam := Camera3D.new()
-	cam.position = Vector3(2.5, 4.2, 7.0)
-	add_child(cam)
-	cam.look_at(Vector3(0, BELT_HEIGHT, 0))
-	cam.current = true
+	_cam_main = Camera3D.new()
+	_cam_main.position = Vector3(-0.8, 3.7, 7.6)
+	add_child(_cam_main)
+	_cam_main.look_at(Vector3(-2.0, 0.9, -0.5))
+	_cam_main.current = true
+	_cam_cab = Camera3D.new()
+	add_child(_cam_cab)
+	var t: Dictionary = _cabinet.camera_target()
+	_cam_cab.global_position = t["position"]
+	_cam_cab.look_at(t["look_at"])
+	_cam_cab.fov = 60.0
+
+
+func _toggle_view() -> void:
+	_view_cab = not _view_cab
+	_cam_cab.current = _view_cab
+	_cam_main.current = not _view_cab
+	_btn_view.text = "VIEW: CABINET" if _view_cab else "VIEW: CONVEYOR"
+	_legend_panel.visible = _view_cab
+	for c in _hud_compact:
+		c.visible = not _view_cab
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_C or event.keycode == KEY_TAB:
+			_toggle_view()
 
 
 # ------------------------------------------------------------------ HUD
@@ -242,14 +292,16 @@ func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var panel := PanelContainer.new()
-	panel.position = Vector2(16, 16)
 	layer.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE, 16)
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
 
 	var title := Label.new()
 	title.text = "Conveyor 1 — PLC demo (01_start_stop / 02_start_warning)"
+	_hud_compact.append(title)
 	title.add_theme_font_size_override("font_size", 20)
 	box.add_child(title)
 	_lbl_conn = Label.new()
@@ -262,6 +314,7 @@ func _build_hud() -> void:
 	_lbl_warning.add_theme_color_override("font_color", Color(1.0, 0.65, 0.1))
 	box.add_child(_lbl_warning)
 	_lbl_detail = Label.new()
+	_hud_compact.append(_lbl_detail)
 	_lbl_detail.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
 	box.add_child(_lbl_detail)
 
@@ -270,12 +323,95 @@ func _build_hud() -> void:
 	box.add_child(row)
 	row.add_child(_make_button("START", Color(0.1, 0.6, 0.2), "start"))
 	row.add_child(_make_button("STOP", Color(0.75, 0.1, 0.1), "stop"))
+	_btn_view = Button.new()
+	_btn_view.text = "VIEW: CONVEYOR"
+	_btn_view.tooltip_text = "Cambiar vista cinta / cuadro eléctrico (tecla C o Tab)"
+	_btn_view.custom_minimum_size = Vector2(170, 56)
+	_btn_view.pressed.connect(_toggle_view)
+	row.add_child(_btn_view)
+	_build_electrical_hud(layer)
 
 	var note := Label.new()
+	_hud_compact.append(note)
 	note.text = "Godot only displays: the belt moves only when the PLC says Motor = TRUE."
 	note.add_theme_font_size_override("font_size", 12)
 	note.add_theme_color_override("font_color", Color(0.6, 0.6, 0.6))
 	box.add_child(note)
+
+
+func _el_label(parent: Node, size := 15) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	parent.add_child(l)
+	return l
+
+
+func _bar(parent: Node) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.custom_minimum_size = Vector2(300, 14)
+	b.show_percentage = false
+	parent.add_child(b)
+	return b
+
+
+func _build_electrical_hud(layer: CanvasLayer) -> void:
+	var panel := PanelContainer.new()
+	layer.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 16)
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	panel.add_child(box)
+	var title := _el_label(box, 18)
+	title.text = "ELECTRICAL (live · orientative values)"
+	_lbl_el_dc = _el_label(box)
+	_bar_dc = _bar(box)
+	_lbl_el_motor = _el_label(box)
+	_bar_motor = _bar(box)
+	_bar_motor.max_value = 8.0
+	_lbl_el_total = _el_label(box)
+	_lbl_el_km1 = _el_label(box, 17)
+	_update_electrical({})
+
+	_legend_panel = PanelContainer.new()
+	layer.add_child(_legend_panel)
+	_legend_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 16)
+	_legend_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var legend := _el_label(_legend_panel, 14)
+	legend.text = """Q0  Interruptor general: corta todo el cuadro
+F0  Diferencial 30 mA: protege a las personas
+F1  Guardamotor: protege el motor (ajuste 1,1 A)
+KM1 Contactor: bobina 24 V del PLC -> cierra 400 V al motor
+T1  Fuente: 230 V AC -> 24 V DC para el mando
+K0  Relé de seguridad: la seta corta KM1 por hardware
+A1  PLC: LEDs = salidas %QX10.0..10.3
+X1  Bornero: salidas a motor (U V W PE) y pilotos
+Cables: marrón/negro/gris = fases · azul = N · verde-amarillo = PE
+        rojo = +24 V · azul oscuro = 0 V · brillan con tensión"""
+	_legend_panel.visible = false
+
+
+func _update_electrical(el: Dictionary) -> void:
+	if el.is_empty():
+		_lbl_el_dc.text = "24 V DC: — (no data from gateway)"
+		_lbl_el_motor.text = "Motor M1: —"
+		_lbl_el_total.text = "Total power: —"
+		_lbl_el_km1.text = "KM1: —"
+		return
+	var dc_a := float(el.get("dc_a", 0.0))
+	var cap := float(el.get("psu_capacity_a", 2.5))
+	_lbl_el_dc.text = "24 V DC (T1): %.1f W · %.2f A of %.1f A (%d %%)" % [float(el.get("dc_w", 0.0)), dc_a, cap, int(el.get("psu_load_pct", 0))]
+	_bar_dc.max_value = cap
+	_bar_dc.value = dc_a
+	var ma := float(el.get("motor_a", 0.0))
+	_lbl_el_motor.text = "Motor M1: %.2f A / phase  (In %.2f A)%s" % [ma, float(el.get("motor_in_a", 0.0)), "  ← inrush!" if ma > 1.5 * float(el.get("motor_in_a", 1.0)) else ""]
+	_bar_motor.value = ma
+	_lbl_el_total.text = "Total power from grid: %.3f kW" % float(el.get("total_kw", 0.0))
+	var dev: Dictionary = el.get("devices", {})
+	var closed := bool(dev.get("KM1_closed", false))
+	_lbl_el_km1.text = "KM1 contactor: %s  (coil 24 V %s)" % ["CLOSED" if closed else "OPEN", "ON" if bool(dev.get("KM1_coil", false)) else "OFF"]
+	_lbl_el_km1.add_theme_color_override("font_color", Color(0.3, 1, 0.4) if closed else Color(0.8, 0.8, 0.8))
 
 
 func _make_button(text: String, color: Color, action: String) -> Button:
@@ -321,6 +457,8 @@ func _on_gateway(connected: bool) -> void:
 		motor_on = false
 		lamp_on = false
 		horn_on = false
+		_cabinet.apply_state({})
+		_update_electrical({})
 	_refresh_hud()
 
 
@@ -332,6 +470,8 @@ func _on_state(s: Dictionary) -> void:
 	warning_ms = int(s.get("warning_ms", 0))
 	_lbl_detail.text = "CMD_Start=%d  CMD_Stop=%d  Run_Permit=%s" % [
 		int(s.get("cmd_start", 0)), int(s.get("cmd_stop", 0)), str(bool(s.get("run_permit", false))).to_upper()]
+	_cabinet.apply_state(s)
+	_update_electrical(s.get("electrical", {}))
 	_refresh_hud()
 
 

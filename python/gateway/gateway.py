@@ -19,10 +19,15 @@ import asyncio
 import json
 import logging
 import os
+import sys
 import time
+from pathlib import Path
 
 import websockets
 from pymodbus.client import AsyncModbusTcpClient
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "electrical"))
+from model import ElectricalModel  # noqa: E402  (capa eléctrica didáctica)
 
 MODBUS_HOST = os.environ.get("OPENPLC_MODBUS_HOST", "127.0.0.1")
 MODBUS_PORT = int(os.environ.get("OPENPLC_MODBUS_PORT", "502"))
@@ -43,6 +48,7 @@ clients: set = set()
 state: dict = {"type": "state", "plc_connected": False, "motor": False, "run_lamp": False,
                "run_permit": False, "warning_horn": False, "warning_ms": 0,
                "cmd_start": 0, "cmd_stop": 0, "ts": 0.0}
+electrical = ElectricalModel()
 mb: AsyncModbusTcpClient  # se crea dentro del bucle asyncio (main)
 mb_lock: asyncio.Lock
 
@@ -80,7 +86,11 @@ async def poll_plc() -> None:
                 log.warning("Modbus: conexión perdida (%s)", e)
             state["plc_connected"] = False
             mb.close()
-        state["ts"] = time.time()
+        now = time.time()
+        dt = now - state["ts"] if state["ts"] else POLL_S
+        state["ts"] = now
+        # Bloque "electrical": magnitudes calculadas a partir del estado del PLC.
+        state["electrical"] = electrical.update(state, min(dt, 1.0))
         if clients:
             websockets.broadcast(clients, json.dumps(state))
         await asyncio.sleep(POLL_S if state["plc_connected"] else 1.0)

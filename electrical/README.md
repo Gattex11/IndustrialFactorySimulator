@@ -109,6 +109,9 @@ Y así, cuando en el código escribimos `Motor := TRUE`, lo que pasa en el mundo
 
 - [x] Paso 1 — Conceptos, esquemas e io_map de la cinta 1.
 - [x] Paso 2 — Presupuesto de energía (CSV + script + informe).
-- [ ] Paso 3 — Armario eléctrico en Godot: Q0, F1, KM1 que hace "clac", T1, pilotos y medidor de potencia en vivo.
+- [x] Paso 3 — Armario eléctrico en Godot: Q0, F0, F1, KM1 que hace "clac", T1, K0, PLC con LEDs, bornero X1, cables con colores normativos que brillan con tensión y panel de energía en vivo (`python/electrical/model.py` → bloque `electrical` del JSON). Vista "Cuadro" con la tecla **C** o **Tab**.
+
+  ![Cuadro eléctrico en Godot](img/godot_cabinet.png)
+- [ ] Paso 3b — Vista 2D del esquema (potencia + mando) con las líneas energizadas resaltadas en vivo.
 - [ ] Paso 4 — Averías simuladas: disparo del guardamotor (`OL_Tripped`), seta de emergencia (`ES_Ok`), contactor que no cierra (`KM1_Feedback`), y el programa del PLC reaccionando.
 - [ ] Fase 7 — Una carpeta `conveyor_02/`, `robot_01/`… por máquina, y sus filas en `power_budget.csv`.
