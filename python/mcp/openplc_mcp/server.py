@@ -22,7 +22,7 @@ import zipfile
 from pathlib import Path
 
 import httpx
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer  # SDK de MCP 2.x (antes FastMCP)
 from pymodbus.client import ModbusTcpClient
 
 ROOT = Path(__file__).resolve().parents[3]  # D:\IndustrialFactorySimulator
@@ -47,7 +47,7 @@ PASSWORD = os.environ.get("OPENPLC_PASSWORD", "")
 MODBUS_HOST = os.environ.get("OPENPLC_MODBUS_HOST", "127.0.0.1")
 MODBUS_PORT = int(os.environ.get("OPENPLC_MODBUS_PORT", "502"))
 
-mcp = FastMCP("openplc")
+mcp = MCPServer("openplc")
 _token: str | None = None
 
 

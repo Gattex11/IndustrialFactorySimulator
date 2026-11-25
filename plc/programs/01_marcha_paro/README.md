@@ -6,6 +6,13 @@ Ejercicio E05 de la [Fase 1](../../documentation/FASE_1_EJERCICIOS.md).
 
 El formato de proyecto del OpenPLC Editor v4 guarda los rungs Ladder como un grafo con posiciones y conexiones generado por la propia aplicación. Escribirlo a mano no es fiable, así que **el proyecto se crea en el Editor** siguiendo los pasos de abajo y se guarda en esta misma carpeta. Como referencia exacta de la lógica tienes [`marcha_paro_referencia.st`](marcha_paro_referencia.st) (Structured Text equivalente).
 
+## Archivos
+
+| Archivo | Uso |
+|---|---|
+| `marcha_paro_referencia.st` | Lógica pura con entradas físicas `%IX` |
+| `marcha_paro_sim.st` | Versión de laboratorio: acepta órdenes por Modbus en `%MW100` (marcha), `%MW101` (paro) y `%MW102` (simular paro NC en reposo). **Probada y cargada en el Runtime con el MCP OpenPLC** (ver `python/mcp/openplc_mcp/README.md`) |
+
 ## Variables
 
 | Nombre | Clase | Tipo | Location | Comentario |
