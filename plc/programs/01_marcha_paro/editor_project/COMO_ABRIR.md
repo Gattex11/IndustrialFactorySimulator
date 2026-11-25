@@ -5,6 +5,13 @@ Formato tomado de los fixtures oficiales del Editor 4.3.5 (`e2e/helpers/st-progr
 
 > No hace falta iniciar sesión con "Autonomy Edge": esa cuenta es para la nube y es opcional.
 
+## Regla del Editor v4: toda dirección necesita un "productor"
+
+El Editor 4.3.5 aborta la compilación si una variable con dirección (`%IX`, `%QX`, `%MW`…) no tiene nada detrás ("Nothing produces %IX on this target").
+
+- `%QX` y `%MW` → los "produce" el servidor **Modbus TCP** del proyecto: `devices/servers/modbus_lab.json` (puerto 502, Buffer Mapping 1024 `%QW` / 1024 `%MW` / 8192 `%QX` / 8192 `%IX` / 1024 `%IW`, el mismo mapa que usa el MCP).
+- `%IX` → **solo** lo producen pines físicos, dispositivos remotos (Modbus master, EtherCAT…). Un servidor Modbus no cuenta (las discrete inputs son de solo lectura para el cliente). En el Runtime de Windows no hay pines, así que en este proyecto `PB_Marcha` y `PB_Paro` son **variables internas sin dirección** y la simulación entra por `%MW100–102`.
+
 ## 1. Abrir
 
 1. Asegúrate de que el Runtime está arrancado (menú Inicio → *Start OpenPLC Runtime*).

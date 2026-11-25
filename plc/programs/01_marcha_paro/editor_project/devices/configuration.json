@@ -1,1 +1,6 @@
-{"deviceBoard":"OpenPLC Runtime v4","communicationPort":"","runtimeIpAddress":"localhost","selectedPlatformOptions":{}}
+{
+  "deviceBoard": "OpenPLC Runtime v4",
+  "communicationPort": "",
+  "runtimeIpAddress": "localhost",
+  "selectedPlatformOptions": {}
+}

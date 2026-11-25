@@ -1,7 +1,7 @@
 PROGRAM main
   VAR
-    PB_Marcha AT %IX10.0 : BOOL;
-    PB_Paro AT %IX10.1 : BOOL;
+    PB_Marcha : BOOL;  (* sin %IX: en Windows no hay E/S fisicas que lo produzcan *)
+    PB_Paro : BOOL;    (* idem; se simula con SW_Sin_Cableado *)
     M_Motor AT %QX10.0 : BOOL;
     H_Marcha AT %QX10.1 : BOOL;
     CMD_Marcha AT %MW100 : INT;
