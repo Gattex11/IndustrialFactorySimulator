@@ -94,6 +94,19 @@ El Runtime **no se instala como servicio de Windows**: hay que arrancarlo a mano
 - También abre un servicio de descubrimiento en UDP 33333.
 - Puerto 502 (Modbus): todavía no escucha. Se activa al configurar el plugin `modbus_slave` en un proyecto del Editor.
 
+## ⚠️ Un solo Runtime a la vez
+
+Si se arranca "Start OpenPLC Runtime" dos veces, el segundo no puede abrir el 8443 pero **sí se queda el 502 (Modbus)** con otro programa. Resultado (visto el 25/11/2026): el Editor y el Debug hablan con un Runtime y Modbus con otro, y los valores no coinciden.
+
+Comprobar que ambos puertos son del mismo `plc_main`:
+
+```powershell
+netstat -ano | Select-String ':502 .*LISTEN|:8443 .*LISTEN'
+Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'plc_main|python3' } | Select ProcessId,ParentProcessId,Name,CreationDate
+```
+
+Si hay dos `plc_main.exe`, cerrar la consola sobrante. El Modbus del Runtime que queda reintenta y abre el 502 solo ("Server listening on 0.0.0.0:502").
+
 ## Seguridad
 
 - Crear cuanto antes el primer usuario desde el Editor, con contraseña segura (mientras no exista, cualquiera de la red local podría crearlo).
