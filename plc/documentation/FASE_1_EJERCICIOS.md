@@ -294,7 +294,7 @@ Todos los ejercicios usan la zona de pruebas `%IX10.x` / `%QX10.x` para no choca
 - [ ] E02 Contactos NA y NC
 - [ ] E03 Bobinas (normal, negada, Set/Reset)
 - [ ] E04 AND y OR
-- [ ] E05 Enclavamiento marcha/paro
+- [x] E05 Enclavamiento marcha/paro (25/11/2026: probado en Editor, MCP y Godot)
 - [ ] E06 TON
 - [ ] E07 TOF
 - [ ] E08 CTU
