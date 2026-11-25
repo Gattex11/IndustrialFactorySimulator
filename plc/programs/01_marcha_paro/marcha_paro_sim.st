@@ -9,8 +9,8 @@
 
 PROGRAM main
   VAR
-    PB_Marcha       AT %IX10.0 : BOOL;
-    PB_Paro         AT %IX10.1 : BOOL;   (* NC: TRUE en reposo *)
+    PB_Marcha       : BOOL;  (* sin %IX: no hay E/S fisicas en Windows *)
+    PB_Paro         : BOOL;  (* NC simulado con SW_Sin_Cableado *)
     M_Motor         AT %QX10.0 : BOOL;
     H_Marcha        AT %QX10.1 : BOOL;
     CMD_Marcha      AT %MW100  : INT;
