@@ -36,3 +36,14 @@ static func open_editor(project_path: String) -> Dictionary:
 
 static func open_folder(project_path: String) -> void:
 	OS.shell_open(project_path)
+
+
+static func close_editor() -> bool:
+	## Cierra el OpenPLC Editor SIN guardar (taskkill /F). Se usa al reiniciar una misión o
+	## empezar de cero: el Editor guarda su copia en memoria al depurar/subir y escribiría
+	## el código viejo encima del restaurado. Devuelve true si estaba abierto.
+	if not is_running():
+		return false
+	var out: Array = []
+	OS.execute("taskkill", ["/IM", EXE_NAME, "/T", "/F"], out)
+	return true
