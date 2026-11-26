@@ -624,6 +624,6 @@ func _do_restart() -> void:
 • Tu copia del proyecto ([code]%s[/code]) ha vuelto al código de partida.
 • El PLC está recibiendo otra vez el programa de partida.
 
-[color=#ffb040][b]Importante:[/b][/color] el OpenPLC Editor [b]no recarga[/b] los archivos que cambian por fuera. Si tienes el proyecto abierto, [b]ciérralo SIN guardar[/b] y vuelve a abrirlo (🛠️). Si guardas o haces Upload desde la versión vieja, volverás a sobrescribir el código de partida." % Catalog.relative_path(MissionManager.mission))
+[color=#ffb040][b]En el OpenPLC Editor:[/b][/color] si la pestaña [code]main[/code] no tiene cambios sin guardar, el Editor [b]se actualiza solo[/b] con el código de partida. Si la pestaña tiene un [b]*[/b] (cambios sin guardar), ciérrala sin guardar y vuelve a abrir [code]main[/code]. Ojo: si guardas o haces Upload desde la versión vieja, volverás a escribir tu código encima." % Catalog.relative_path(MissionManager.mission))
 	_dlg_hint.title = "⟲ Misión reiniciada"
 	_dlg_hint.popup_centered()
