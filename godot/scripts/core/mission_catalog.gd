@@ -136,12 +136,12 @@ static func vars_for(m: Dictionary) -> Array:
 ## y "Reiniciar misión" puede devolverte al programa de partida.
 
 static func template_relative(m: Dictionary) -> String:
-	return "plc/missions/%s/editor_project" % m["id"]
+	return "plc/missions/%s/editor_project" % m.get("id", "")
 
 
 static func relative_path(m: Dictionary) -> String:
 	## Ruta relativa (a la raíz del repositorio) del proyecto que abre el jugador.
-	return "workspace/missions/%s/editor_project" % m["id"]
+	return "workspace/missions/%s/editor_project" % m.get("id", "")
 
 
 static func project_root() -> String:
@@ -155,11 +155,15 @@ static func _native(p: String) -> String:
 
 static func editor_path(m: Dictionary) -> String:
 	## Ruta absoluta en ESTE equipo del proyecto del jugador (se crea desde la plantilla si falta).
+	if str(m.get("id", "")) == "":
+		return ""
 	ensure_workspace(m)
 	return _native(project_root().path_join(relative_path(m)).simplify_path())
 
 
 static func ensure_workspace(m: Dictionary, reset := false) -> void:
+	if str(m.get("id", "")) == "":
+		return
 	var dst := project_root().path_join(relative_path(m)).simplify_path()
 	if DirAccess.dir_exists_absolute(dst) and not reset:
 		return
@@ -180,6 +184,8 @@ static func _copy_dir(src: String, dst: String) -> void:
 
 static func solution_code(m: Dictionary) -> String:
 	## Lee plc/missions/<id>/solution.st (fuera de res://, junto al proyecto Godot).
+	if str(m.get("id", "")) == "":
+		return ""
 	var path := ProjectSettings.globalize_path("res://").path_join("../plc/missions/%s/solution.st" % m["id"])
 	if FileAccess.file_exists(path):
 		return FileAccess.get_file_as_string(path)

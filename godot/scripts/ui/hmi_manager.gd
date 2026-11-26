@@ -156,7 +156,7 @@ func _build_mission_panel() -> void:
 	box.add_child(row2)
 	_button(row2, "💡 Pista", _show_hint, "Pistas progresivas (3 niveles)")
 	_button(row2, "📖 Solución", _show_solution, "Código solución explicado línea a línea")
-	_button(row2, "⟲ Reiniciar", func() -> void: _confirm_restart.popup_centered(), "Reiniciar la misión desde cero")
+	_button(row2, "⟲ Reiniciar", _ask_restart, "Reiniciar la misión desde cero")
 	var row3 := HBoxContainer.new()
 	box.add_child(row3)
 	_button(row3, "🛠️ Abrir OpenPLC Editor", _open_editor, "Abre el Editor y muestra la ruta del proyecto y el usuario/contraseña del Runtime")
@@ -407,7 +407,7 @@ func _build_done_panel() -> void:
 	_button(row, "Seguir aquí", func() -> void: _done_panel.visible = false)
 	_btn_next = _button(row, "▶ Siguiente misión", _next_mission)
 	_button(row, "↻ Repetir prueba", func() -> void: MissionManager.retry_tests(false), "Vuelve a validar todo; el checkpoint se conserva")
-	_button(row, "⟲ Reiniciar misión", func() -> void: _confirm_restart.popup_centered())
+	_button(row, "⟲ Reiniciar misión", _ask_restart)
 	_button(row, "☰ Misiones", _done_to_selector)
 	_done_panel.visible = false
 
@@ -606,7 +606,16 @@ func _close_credentials() -> void:
 		_open_selector()
 
 
+func _ask_restart() -> void:
+	if MissionManager.mission.is_empty():
+		_open_selector()   # todavía no hay misión en curso: primero hay que elegir una
+		return
+	_confirm_restart.popup_centered()
+
+
 func _do_restart() -> void:
+	if MissionManager.mission.is_empty():
+		return
 	MissionManager.restart_mission()
 	var r: RichTextLabel = _dlg_hint.get_node("Text")
 	r.clear()

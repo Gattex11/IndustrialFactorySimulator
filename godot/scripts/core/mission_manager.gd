@@ -142,6 +142,8 @@ func retry_tests(only_failed := false) -> void:
 
 func restart_mission() -> void:
 	## "Reiniciar misión": borra el checkpoint de esta misión y vuelve a cargar el programa de partida.
+	if mission.is_empty():
+		return   # sin misión elegida no hay nada que reiniciar
 	CheckpointManager.clear(mission_id)
 	Catalog.ensure_workspace(mission, true)   # tu proyecto del Editor vuelve al programa de partida
 	checkpoint_time = ""
