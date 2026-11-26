@@ -31,7 +31,7 @@ const PB_VS_CMD := """[b]¿Por qué PB_ y CMD_ separados?[/b]
 
 const STEPS := """[b]Cómo se juega[/b]
 1. Pulsa [b]▶ Comenzar misión[/b]: el juego carga en el PLC el programa de partida.
-2. En el OpenPLC Editor: [b]Open[/b] → [code]%s[/code]
+2. En el OpenPLC Editor: [b]Open[/b] → carpeta [code]%s[/code] del proyecto (el botón [b]🛠️ Abrir en OpenPLC Editor[/b] copia la ruta completa)
 3. Lee el código, arréglalo / escríbelo y pulsa [b]Upload[/b] (sobrescribe el programa del PLC).
 4. Vuelve al juego y prueba con START / STOP: el checklist se valida solo mirando el PLC.
 5. Si algo falla, lee el motivo, corrige, Upload y [b]↻ Repetir pruebas fallidas[/b]."""
@@ -129,8 +129,20 @@ static func vars_for(m: Dictionary) -> Array:
 	return VARS_01 + VARS_02_EXTRA if m.get("vars", "01") == "02" else VARS_01
 
 
+static func relative_path(m: Dictionary) -> String:
+	## Ruta relativa a la raíz del repositorio (el juego vive en <raíz>/godot).
+	return "plc/missions/%s/editor_project" % m["id"]
+
+
+static func project_root() -> String:
+	## Raíz del repositorio calculada desde donde está el juego: no hay rutas fijas.
+	return ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+
+
 static func editor_path(m: Dictionary) -> String:
-	return "D:\\IndustrialFactorySimulator\\plc\\missions\\%s\\editor_project" % m["id"]
+	## Ruta absoluta en ESTE equipo, resuelta en tiempo de ejecución (con \ en Windows).
+	var p := project_root().path_join(relative_path(m)).simplify_path()
+	return p.replace("/", "\\") if OS.get_name() == "Windows" else p
 
 
 static func solution_code(m: Dictionary) -> String:

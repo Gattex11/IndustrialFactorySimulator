@@ -283,7 +283,7 @@ func _select(id: String) -> void:
 	var m := Catalog.get_mission(id)
 	var t := "[font_size=20][b]%s — %s[/b][/font_size]\n\n" % [m["code"], m["title"]]
 	t += "[b]📨 Encargo[/b]\n%s\n\n[b]🎯 Objetivo[/b]\n%s\n\n" % [m["brief"], m["goal"]]
-	t += Catalog.STEPS % Catalog.editor_path(m)
+	t += Catalog.STEPS % Catalog.relative_path(m)
 	t += "\n\n[b]✅ Pruebas que validará el juego[/b]\n"
 	for it in MissionManager.CHECKLISTS[m["checklist"]]:
 		t += "• %s — [color=#9a9a9a]%s[/color]\n" % [it["title"], it["hint"]]
