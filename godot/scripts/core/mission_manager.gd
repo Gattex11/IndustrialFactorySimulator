@@ -97,6 +97,7 @@ func start_mission(load_starter := true) -> void:
 	## "▶ Comenzar misión": carga el programa de partida en el PLC y empieza a validar.
 	_reset_timers()
 	ChecklistManager.reset(false)
+	Catalog.ensure_workspace(mission)        # crea tu copia de trabajo la primera vez
 	AlarmManager.log_event("▶ Misión %s — %s" % [mission["code"], mission["title"]], "ok")
 	mission_started.emit(mission_id)
 	if load_starter:
@@ -142,6 +143,7 @@ func retry_tests(only_failed := false) -> void:
 func restart_mission() -> void:
 	## "Reiniciar misión": borra el checkpoint de esta misión y vuelve a cargar el programa de partida.
 	CheckpointManager.clear(mission_id)
+	Catalog.ensure_workspace(mission, true)   # tu proyecto del Editor vuelve al programa de partida
 	checkpoint_time = ""
 	AlarmManager.log_event("⟲ Misión %s reiniciada: checkpoint borrado" % mission["code"], "warn")
 	mission_reset.emit()

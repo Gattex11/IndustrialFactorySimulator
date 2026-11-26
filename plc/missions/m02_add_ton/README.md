@@ -7,7 +7,7 @@
 ## Cómo se juega
 
 1. En el juego (Godot, F5): elige **02** y pulsa **▶ Comenzar misión** → el juego carga en el PLC el programa de partida.
-2. En el OpenPLC Editor: **Open** → `D:\IndustrialFactorySimulator\plc\missions\m02_add_ton\editor_project`.
+2. En el OpenPLC Editor: **Open** → tu copia de trabajo `workspace\missions\m02_add_ton\editor_project` (el botón 🛠️ del juego copia la ruta completa).
 3. Lee el código (`pous/programs/main.st`), arréglalo / escríbelo y pulsa **Upload** (sobrescribe el programa del PLC).
 4. Vuelve al juego y prueba con START / STOP: el checklist se valida solo observando el PLC. Al reconectar tras el Upload, las pruebas fallidas se repiten solas.
 

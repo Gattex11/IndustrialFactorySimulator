@@ -58,6 +58,8 @@ Estos datos se usan en el **OpenPLC Editor** (al conectar con el dispositivo o a
 
 ## 📁 Rutas y portabilidad
 
+> **Plantilla y espacio de trabajo.** Cada misión tiene una **plantilla** en Git (`plc/missions/<id>/editor_project`, no se toca) y una **copia de trabajo** tuya en `workspace/missions/<id>/editor_project` (ignorada por Git). El juego crea la copia al empezar la misión y el botón 🛠️ abre esa copia: así tus cambios no estropean la misión y **⟲ Reiniciar misión** puede devolverte al programa de partida.
+
 El juego **no tiene rutas fijas**. Cada misión guarda solo su ruta **relativa** (`plc/missions/<id>/editor_project`), y el juego calcula la raíz del proyecto **en el momento**, a partir de su propia carpeta (`godot\` → `..`). Así que si el proyecto está en otro disco, en otro PC o lo clonas desde GitHub, todo funciona sin cambiar nada:
 
 | Proyecto instalado en | Ruta del proyecto de la misión 01-B |
