@@ -132,6 +132,7 @@ func _build_mission_panel() -> void:
 	_rows_box.add_theme_constant_override("separation", 0)
 	box.add_child(_rows_box)
 	_btn_retry_failed = _button(box, "↻ Repetir pruebas fallidas", func() -> void: MissionManager.retry_tests(true))
+	_btn_retry_failed.visible = false
 	var row1 := HBoxContainer.new()
 	box.add_child(row1)
 	_button(row1, "☰ Misiones", _open_selector, "Elegir otra misión")
