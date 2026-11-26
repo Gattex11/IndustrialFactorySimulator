@@ -10,7 +10,7 @@ const BELT_SPEED := 1.2          # m/s cuando el motor está en marcha
 const ROLLER_COUNT := 9
 const PIECE_COUNT := 3
 
-@onready var plc: Node = $PlcClient
+@onready var plc: Node = PLCBridge   # autoload (scripts/core/plc_bridge.gd)
 
 var motor_on := false
 var lamp_on := false
@@ -30,6 +30,8 @@ var _belt_mat: StandardMaterial3D
 var _belt_offset := 0.0
 
 var _lbl_conn: Label
+var _hmi: CanvasLayer             # HMIManager: misión, checklist, historial
+var _lamp_text: Label3D           # piloto con texto además de color
 # Capa eléctrica (armario + panel)
 const CabinetScript := preload("res://scripts/cabinet.gd")
 var _cabinet: Node3D
@@ -61,6 +63,9 @@ func _ready() -> void:
 	_build_hud()
 	plc.state_received.connect(_on_state)
 	plc.connection_changed.connect(_on_gateway)
+	PLCBridge.online_changed.connect(func(_o: bool) -> void: _refresh_hud())
+	_hmi = preload("res://scripts/ui/hmi_manager.gd").new()
+	add_child(_hmi)
 	_refresh_hud()
 	if "--cabinet" in OS.get_cmdline_user_args():   # p. ej. Godot.exe --path . -- --cabinet
 		_toggle_view()
@@ -214,6 +219,13 @@ func _build_run_lamp() -> void:
 	label.position = base_pos + Vector3(0.45, 1.72, 0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(label)
+	_lamp_text = Label3D.new()
+	_lamp_text.font_size = 56
+	_lamp_text.pixel_size = 0.004
+	_lamp_text.outline_size = 10
+	_lamp_text.position = base_pos + Vector3(0.45, 1.5, 0)
+	_lamp_text.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(_lamp_text)
 	# Baliza naranja de aviso de arranque (Warning_Horn). La baliza real parpadea
 	# por sí sola: el PLC solo la enciende; el parpadeo es parte del dibujo.
 	_horn_mat = _mat(Color(0.3, 0.15, 0.02))
@@ -279,6 +291,7 @@ func _toggle_view() -> void:
 	_legend_panel.visible = _view_cab
 	for c in _hud_compact:
 		c.visible = not _view_cab
+	_hmi.set_cabinet_view(_view_cab)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -301,7 +314,7 @@ func _build_hud() -> void:
 
 	var title := Label.new()
 	title.text = "Conveyor 1 — PLC demo (01_start_stop / 02_start_warning)"
-	_hud_compact.append(title)
+	title.visible = false
 	title.add_theme_font_size_override("font_size", 20)
 	box.add_child(title)
 	_lbl_conn = Label.new()
@@ -434,12 +447,23 @@ func _make_button(text: String, color: Color, action: String) -> Button:
 
 
 func _refresh_hud() -> void:
-	if not gateway_connected:
-		_lbl_conn.text = "● Gateway disconnected (is gateway.py running?)"
-	elif not plc_connected:
-		_lbl_conn.text = "● Gateway OK, PLC not connected (is the Runtime running?)"
+	if PLCBridge.online:
+		_lbl_conn.text = "● PLC ONLINE (Modbus TCP 502)"
+	elif not gateway_connected:
+		_lbl_conn.text = "● PLC OFFLINE — gateway disconnected (is gateway.py running?)"
 	else:
-		_lbl_conn.text = "● PLC connected (Modbus TCP 502)"
+		_lbl_conn.text = "● PLC OFFLINE — no fresh data (is the Runtime running?)"
+	_lbl_conn.add_theme_color_override("font_color", Color(0.35, 1, 0.45) if PLCBridge.online else Color(1, 0.35, 0.3))
+	if _lamp_text:
+		if horn_on:
+			_lamp_text.text = "H2 WARNING: ON (amber)"
+			_lamp_text.modulate = Color(1, 0.7, 0.2)
+		elif lamp_on:
+			_lamp_text.text = "H1 RUN: ON (green)"
+			_lamp_text.modulate = Color(0.4, 1, 0.5)
+		else:
+			_lamp_text.text = "H1 RUN: OFF"
+			_lamp_text.modulate = Color(0.8, 0.8, 0.8)
 	_lbl_motor.text = "Motor: RUNNING" if motor_on else "Motor: STOPPED"
 	_lbl_motor.add_theme_color_override("font_color", Color(0.3, 1, 0.4) if motor_on else Color(1, 0.45, 0.4))
 	if horn_on:

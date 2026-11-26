@@ -22,6 +22,23 @@ OpenPLC Runtime (01_start_stop)  ⇄ Modbus TCP 502 ⇄  python/gateway/gateway.
 
 **Godot solo representa**: la cinta se mueve únicamente si el PLC informa `motor = true`. Los botones envían una orden a la pasarela, que da un pulso en `CMD_Start` (`%MW100`) o `CMD_Stop` (`%MW101`); el PLC decide.
 
+## Misión 01 — Puesta en marcha de la línea 01 · Fase 1 (Hito A)
+
+Arriba a la izquierda, el **checklist** se valida solo **observando las señales reales del PLC** (no por pulsar botones):
+
+| Prueba | Se supera cuando… |
+|---|---|
+| PLC online | llegan datos frescos del PLC |
+| La cinta no arranca sola | durante 3 s tras conectar, Motor = FALSE |
+| START detectado | CMD_Start pasa de 0 a 1 |
+| Autorretención | tras soltar START, Motor sigue TRUE ≥ 1 s |
+| STOP detiene la cinta | con Motor TRUE, CMD_Stop = 1 → Motor FALSE en < 1 s |
+| Piloto verde = estado real | Run_Lamp = Motor (2 s ON y 2 s OFF, sin discrepancias) |
+
+Arriba a la derecha, el **historial de eventos** con hora. Al superarlo todo: pantalla **MISIÓN SUPERADA** y checkpoint en `user://checkpoints.json` (`%APPDATA%\Godotpp_userdata\Industrial Factory Simulator\`). Al volver a abrir, se restaura. Botones: **Repetir prueba** (conserva el checkpoint) y **Reiniciar misión** (lo borra, con aviso). Si una prueba falla: **Repetir pruebas fallidas**.
+
+Arquitectura (autoloads en `scripts/core/`): `PLCBridge`, `SignalManager`, `AlarmManager`, `ChecklistManager`, `CheckpointManager`, `MissionManager`; UI en `scripts/ui/hmi_manager.gd`. Ver `documentation/PROGRESS.md`.
+
 ## Cómo lanzarlo
 
 1. **Un solo** OpenPLC Runtime en marcha, con `01_start_stop` o `02_start_warning` cargado y en RUN (Godot sirve para los dos).
