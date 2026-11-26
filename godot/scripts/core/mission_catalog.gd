@@ -38,7 +38,7 @@ const STEPS := """[b]Cómo se juega[/b]
 
 const MISSIONS := [
 	{
-		"id": "m01b_find_bug", "code": "01-B", "title": "Encuentra el bug", "checklist": "m01",
+		"id": "m01b_find_bug", "code": "1", "title": "La cinta se para al soltar START", "checklist": "m01",
 		"brief": "Los operarios se quejan: [i]\"la cinta solo funciona mientras mantengo pulsado START\"[/i]. El programa del PLC tiene un fallo. Encuéntralo y arréglalo.",
 		"goal": "La cinta arranca con START, [b]sigue en marcha al soltarlo[/b], para con STOP y el piloto verde dice la verdad.",
 		"vars": "01",
@@ -54,7 +54,35 @@ const MISSIONS := [
 		],
 	},
 	{
-		"id": "m01a_from_scratch", "code": "01-A", "title": "Desde cero", "checklist": "m01",
+		"id": "m01c_lying_lamp", "code": "2", "title": "El piloto mentiroso", "checklist": "m01",
+		"brief": "Parte de mantenimiento: [i]\"el piloto verde está encendido cuando la cinta está parada\"[/i]. Un operario se ha confiado y ha metido la mano. Arregla la señalización.",
+		"goal": "El piloto verde H1 debe estar encendido [b]solo[/b] cuando el motor está en marcha.",
+		"vars": "01",
+		"hints": [
+			"Mira la última línea: ¿qué valor toma Run_Lamp cuando Motor = FALSE?",
+			"El NOT invierte la señal: el piloto hace justo lo contrario del motor.",
+			"Debe ser [code]Run_Lamp := Motor;[/code]",
+		],
+		"explain": [
+			"[code]Run_Lamp := Motor;[/code] → la señalización tiene que representar el estado real. Un piloto que miente es peligroso: el operario confía en él.",
+		],
+	},
+	{
+		"id": "m01d_stop_ignored", "code": "3", "title": "STOP no para", "checklist": "m01",
+		"brief": "Informe de seguridad: [i]\"¡pulsamos STOP y la cinta sigue!\"[/i]. Esto es grave. Encuentra por qué el paro no actúa.",
+		"goal": "Cualquier STOP debe parar la cinta en menos de 1 s, y el paro debe ganar a la marcha.",
+		"vars": "01",
+		"hints": [
+			"Run_Permit se calcula bien… pero ¿se usa en algún sitio?",
+			"El motor tiene autorretención (OR Motor), así que una vez en marcha nada lo apaga si no hay una condición AND.",
+			"Añade [code]AND Run_Permit[/code]: [code]Motor := (PB_Start OR (CMD_Start = 1) OR Motor) AND Run_Permit;[/code]",
+		],
+		"explain": [
+			"[code]Motor := (PB_Start OR (CMD_Start = 1) OR Motor) AND Run_Permit;[/code] → sin el AND Run_Permit, la autorretención mantiene el motor para siempre. El paréntesis importa: el AND se aplica a todo, por eso el paro gana a la marcha.",
+		],
+	},
+	{
+		"id": "m01a_from_scratch", "code": "4", "title": "Desde cero", "checklist": "m01",
 		"brief": "Te entregan un PLC con las variables ya declaradas, pero [b]sin lógica[/b]. Escribe tú el programa de marcha / paro de la cinta.",
 		"goal": "START arranca, la cinta se mantiene sola, cualquier STOP la para (y gana a START) y el piloto verde refleja el motor.",
 		"vars": "01",
@@ -70,35 +98,7 @@ const MISSIONS := [
 		],
 	},
 	{
-		"id": "m01c_lying_lamp", "code": "01-C", "title": "El piloto mentiroso", "checklist": "m01",
-		"brief": "Parte de mantenimiento: [i]\"el piloto verde está encendido cuando la cinta está parada\"[/i]. Un operario se ha confiado y ha metido la mano. Arregla la señalización.",
-		"goal": "El piloto verde H1 debe estar encendido [b]solo[/b] cuando el motor está en marcha.",
-		"vars": "01",
-		"hints": [
-			"Mira la última línea: ¿qué valor toma Run_Lamp cuando Motor = FALSE?",
-			"El NOT invierte la señal: el piloto hace justo lo contrario del motor.",
-			"Debe ser [code]Run_Lamp := Motor;[/code]",
-		],
-		"explain": [
-			"[code]Run_Lamp := Motor;[/code] → la señalización tiene que representar el estado real. Un piloto que miente es peligroso: el operario confía en él.",
-		],
-	},
-	{
-		"id": "m01d_stop_ignored", "code": "01-D", "title": "STOP no para", "checklist": "m01",
-		"brief": "Informe de seguridad: [i]\"¡pulsamos STOP y la cinta sigue!\"[/i]. Esto es grave. Encuentra por qué el paro no actúa.",
-		"goal": "Cualquier STOP debe parar la cinta en menos de 1 s, y el paro debe ganar a la marcha.",
-		"vars": "01",
-		"hints": [
-			"Run_Permit se calcula bien… pero ¿se usa en algún sitio?",
-			"El motor tiene autorretención (OR Motor), así que una vez en marcha nada lo apaga si no hay una condición AND.",
-			"Añade [code]AND Run_Permit[/code]: [code]Motor := (PB_Start OR (CMD_Start = 1) OR Motor) AND Run_Permit;[/code]",
-		],
-		"explain": [
-			"[code]Motor := (PB_Start OR (CMD_Start = 1) OR Motor) AND Run_Permit;[/code] → sin el AND Run_Permit, la autorretención mantiene el motor para siempre. El paréntesis importa: el AND se aplica a todo, por eso el paro gana a la marcha.",
-		],
-	},
-	{
-		"id": "m02_add_ton", "code": "02", "title": "Añade el aviso de arranque (TON)", "checklist": "m02",
+		"id": "m02_add_ton", "code": "5", "title": "Añade el aviso de arranque (TON)", "checklist": "m02",
 		"brief": "Nueva norma de seguridad: antes de que la cinta se mueva, la baliza ámbar debe avisar [b]3 segundos[/b]. Si alguien pulsa STOP durante el aviso, se cancela el arranque.",
 		"goal": "START → baliza 3 s → la cinta arranca. STOP durante el aviso cancela. STOP en marcha para.",
 		"vars": "02",
@@ -190,3 +190,16 @@ static func solution_code(m: Dictionary) -> String:
 	if FileAccess.file_exists(path):
 		return FileAccess.get_file_as_string(path)
 	return "(no se encontró %s)" % path
+
+
+static func workspace_modified(m: Dictionary) -> bool:
+	## True si tu copia de trabajo tiene un main distinto del de partida (p. ej. de un intento anterior).
+	if str(m.get("id", "")) == "":
+		return false
+	var rel := "pous/programs/main.st"
+	var w := project_root().path_join(relative_path(m)).path_join(rel)
+	var t := project_root().path_join(template_relative(m)).path_join(rel)
+	if not FileAccess.file_exists(w) or not FileAccess.file_exists(t):
+		return false
+	var norm := func(x: String) -> String: return x.replace("", "").strip_edges()
+	return norm.call(FileAccess.get_file_as_string(w)) != norm.call(FileAccess.get_file_as_string(t))
