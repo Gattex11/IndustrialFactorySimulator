@@ -1,17 +1,25 @@
 extends Node
-## Cliente WebSocket de la pasarela Python (ws://127.0.0.1:8765).
-## Recibe el estado del PLC en JSON y envía órdenes del HMI.
-## Godot solo representa: nunca decide el estado de la máquina.
+## PLCBridge (autoload): enlace Godot <-> pasarela Python (WebSocket/JSON) <-> OpenPLC (Modbus).
+## - Recibe el estado del PLC y lo reemite (state_received).
+## - online = pasarela conectada + PLC conectado + datos frescos (< STALE_S).
+## - Envía órdenes del HMI (send_command). El PLC decide; Godot solo representa.
 
 signal state_received(state: Dictionary)
-signal connection_changed(connected: bool)
+signal connection_changed(connected: bool)   # WebSocket con la pasarela
+signal online_changed(online: bool)          # PLC realmente online (datos frescos)
+
+const STALE_S := 1.5
 
 @export var url := "ws://127.0.0.1:8765"
 @export var reconnect_delay := 2.0
 
+var online := false
+var last_state: Dictionary = {}
+
 var _ws := WebSocketPeer.new()
 var _connected := false
 var _retry_timer := 0.0
+var _since_state := 999.0
 
 
 func _ready() -> void:
@@ -22,7 +30,7 @@ func _connect() -> void:
 	_ws = WebSocketPeer.new()
 	var err := _ws.connect_to_url(url)
 	if err != OK:
-		push_warning("PLC client: no se pudo iniciar la conexión (%s)" % err)
+		push_warning("PLCBridge: no se pudo iniciar la conexión (%s)" % err)
 
 
 func _process(delta: float) -> void:
@@ -35,6 +43,8 @@ func _process(delta: float) -> void:
 		while _ws.get_available_packet_count() > 0:
 			var data = JSON.parse_string(_ws.get_packet().get_string_from_utf8())
 			if typeof(data) == TYPE_DICTIONARY and data.get("type") == "state":
+				last_state = data
+				_since_state = 0.0
 				state_received.emit(data)
 	elif st == WebSocketPeer.STATE_CLOSED:
 		if _connected:
@@ -44,6 +54,11 @@ func _process(delta: float) -> void:
 		if _retry_timer >= reconnect_delay:
 			_retry_timer = 0.0
 			_connect()
+	_since_state += delta
+	var now_online := _connected and _since_state < STALE_S and bool(last_state.get("plc_connected", false))
+	if now_online != online:
+		online = now_online
+		online_changed.emit(online)
 
 
 func send_command(action: String) -> void:
