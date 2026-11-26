@@ -30,6 +30,8 @@ var _belt_mat: StandardMaterial3D
 var _belt_offset := 0.0
 
 var _lbl_conn: Label
+var _hold_buttons := {}         # acción -> Button (START/STOP mantenidos)
+var _keepalive_t := 0.0
 var _hmi: CanvasLayer             # HMIManager: misión, checklist, historial
 var _lamp_text: Label3D           # piloto con texto además de color
 # Capa eléctrica (armario + panel)
@@ -442,7 +444,11 @@ func _make_button(text: String, color: Color, action: String) -> Button:
 	var sbp: StyleBoxFlat = sb.duplicate()
 	sbp.bg_color = color.darkened(0.3)
 	b.add_theme_stylebox_override("pressed", sbp)
-	b.pressed.connect(func(): plc.send_command(action))
+	# Pulsador momentáneo real: CMD = 1 mientras se mantiene pulsado y 0 al soltar.
+	# Mientras está pulsado se repite cada 0,5 s (keepalive para el watchdog de la pasarela).
+	b.button_down.connect(func(): plc.send_command(action + "_down"))
+	b.button_up.connect(func(): plc.send_command(action + "_up"))
+	_hold_buttons[action] = b
 	return b
 
 
@@ -501,6 +507,12 @@ func _on_state(s: Dictionary) -> void:
 
 # ------------------------------------------------------------------ animación
 func _process(delta: float) -> void:
+	_keepalive_t += delta
+	if _keepalive_t >= 0.5:
+		_keepalive_t = 0.0
+		for action in _hold_buttons:
+			if _hold_buttons[action].button_pressed:
+				plc.send_command(action + "_down")
 	_lamp_mat.emission_energy_multiplier = 3.0 if lamp_on else 0.0
 	_lamp_mat.albedo_color = Color(0.2, 0.9, 0.3) if lamp_on else Color(0.05, 0.25, 0.05)
 	_blink_t += delta
@@ -519,3 +531,10 @@ func _process(delta: float) -> void:
 		p.position.x += dx
 		if p.position.x > BELT_LENGTH / 2 - 0.25:
 			p.position.x = -BELT_LENGTH / 2 + 0.25
+
+
+func _notification(what: int) -> void:
+	# Si la ventana pierde el foco con un botón pulsado, se suelta (seguridad).
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		for action in _hold_buttons:
+			plc.send_command(action + "_up")

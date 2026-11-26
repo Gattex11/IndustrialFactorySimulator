@@ -99,6 +99,11 @@ async def poll_plc() -> None:
             state["plc_connected"] = False
             mb.close()
         now = time.time()
+        for reg, ts in list(HELD.items()):   # watchdog de pulsadores mantenidos
+            if now - ts > HOLD_WATCHDOG_S:
+                HELD.pop(reg, None)
+                log.warning("Watchdog: sin keepalive del HMI, se suelta el registro %d", reg)
+                asyncio.create_task(write_reg(reg, 0))
         dt = now - state["ts"] if state["ts"] else POLL_S
         state["ts"] = now
         # Bloque "electrical": magnitudes calculadas a partir del estado del PLC.
@@ -156,7 +161,25 @@ async def load_program(mission: str, which: str) -> None:
                                               "mission": mission, "which": which, "detail": res["detail"]}))
 
 
+HELD: dict = {}            # registro -> último keepalive (pulsadores mantenidos)
+HOLD_WATCHDOG_S = 1.5      # sin keepalive en este tiempo -> se suelta el botón (seguridad)
+
+HOLD_ACTIONS = {
+    "press_start": (HR_CMD_START, 1), "release_start": (HR_CMD_START, 0),
+    "press_stop": (HR_CMD_STOP, 1), "release_stop": (HR_CMD_STOP, 0),
+    "start_down": (HR_CMD_START, 1), "start_up": (HR_CMD_START, 0),
+    "stop_down": (HR_CMD_STOP, 1), "stop_up": (HR_CMD_STOP, 0),
+}
+
+
+async def write_reg(register: int, value: int) -> None:
+    async with mb_lock:
+        if await ensure_connected():
+            await mb.write_register(register, value)
+
+
 async def handle(ws) -> None:
+    held: set = set()
     clients.add(ws)
     log.info("Cliente conectado (%d)", len(clients))
     try:
@@ -170,7 +193,19 @@ async def handle(ws) -> None:
                 continue
             action = msg.get("action")
             log.info("Orden del HMI: %s", action)
-            if action == "start":
+            if action in HOLD_ACTIONS:      # pulsador momentáneo: 1 mientras se mantiene pulsado
+                reg, value = HOLD_ACTIONS[action]
+                if value:
+                    first = reg not in HELD
+                    HELD[reg] = time.time()     # también sirve de keepalive (el HMI lo repite)
+                    held.add(reg)
+                    if first:
+                        asyncio.create_task(write_reg(reg, 1))
+                else:
+                    HELD.pop(reg, None)
+                    held.discard(reg)
+                    asyncio.create_task(write_reg(reg, 0))
+            elif action == "start":         # pulso corto (compatibilidad)
                 asyncio.create_task(pulse(HR_CMD_START))
             elif action == "stop":
                 asyncio.create_task(pulse(HR_CMD_STOP))
@@ -179,6 +214,9 @@ async def handle(ws) -> None:
     except websockets.ConnectionClosed:
         pass
     finally:
+        for reg in held:                    # seguridad: si el HMI se desconecta, se "suelta" el botón
+            HELD.pop(reg, None)
+            asyncio.create_task(write_reg(reg, 0))
         clients.discard(ws)
         log.info("Cliente desconectado (%d)", len(clients))
 
