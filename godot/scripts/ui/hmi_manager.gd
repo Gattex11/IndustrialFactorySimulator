@@ -311,6 +311,7 @@ func _start_selected() -> void:
 		_ask_fresh.dialog_text = "Tu copia de la Misión %s tiene cambios de un intento anterior.
 
 ¿Quieres empezar de cero (código de partida, con el bug) o continuar con tu código?
+Si eliges empezar de cero y el OpenPLC Editor está abierto, se cerrará SIN guardar y se volverá a abrir.
 
 (En los dos casos el PLC empieza con el programa de partida; tu código llega al PLC cuando hagas Upload.)" % m["code"]
 		_ask_fresh.popup_centered()
@@ -319,7 +320,9 @@ func _start_selected() -> void:
 
 
 func _really_start(reset_code: bool) -> void:
+	var editor_was_open := false
 	if reset_code:
+		editor_was_open = await _close_editor_for_reset()
 		Catalog.ensure_workspace(Catalog.get_mission(_select_id), true)
 		AlarmManager.log_event("Copia de trabajo devuelta al código de partida")
 	MissionManager.select_mission(_select_id)
@@ -328,6 +331,8 @@ func _really_start(reset_code: bool) -> void:
 	_select_panel.visible = false
 	_done_panel.visible = false
 	MissionManager.start_mission(true)
+	if editor_was_open:
+		_open_editor()   # se vuelve a abrir el Editor (limpio) y se copia la ruta
 
 
 # ------------------------------------------------------------------ variables / pista / solución
@@ -344,7 +349,7 @@ func _build_dialogs() -> void:
 	_dlg_solution.custom_action.connect(_on_solution_action)
 	_confirm_restart = ConfirmationDialog.new()
 	_confirm_restart.title = "Reiniciar misión"
-	_confirm_restart.dialog_text = "Se perderá:\n • el checkpoint de esta misión (si estaba superada)\n • el estado del checklist (todo vuelve a pendiente)\n • el programa del PLC: se vuelve a cargar el programa de PARTIDA\n • tu proyecto del Editor (workspace/missions/…) vuelve al código de partida:\n   si lo tienes abierto en el Editor, ciérralo SIN guardar y vuelve a abrirlo\n\n¿Reiniciar la misión?"
+	_confirm_restart.dialog_text = "Se perderá:\n • el checkpoint de esta misión (si estaba superada)\n • el estado del checklist (todo vuelve a pendiente)\n • el programa del PLC: se vuelve a cargar el programa de PARTIDA\n • tu proyecto del Editor (workspace/missions/…) vuelve al código de partida:\n   si el OpenPLC Editor está abierto, se cerrará SIN guardar y se volverá a abrir\n\n¿Reiniciar la misión?"
 	_confirm_restart.ok_button_text = "Reiniciar"
 	_confirm_restart.cancel_button_text = "Cancelar"
 	_confirm_restart.confirmed.connect(_do_restart)
@@ -637,10 +642,23 @@ func _ask_restart() -> void:
 	_confirm_restart.popup_centered()
 
 
+func _close_editor_for_reset() -> bool:
+	## El Editor guarda su versión en memoria al depurar o subir: hay que cerrarlo SIN guardar
+	## antes de restaurar los archivos, o volvería a escribir el código viejo encima.
+	if not EditorLauncher.close_editor():
+		return false
+	AlarmManager.log_event("OpenPLC Editor cerrado sin guardar (para restaurar el código de partida)", "warn")
+	await get_tree().create_timer(1.5).timeout
+	return true
+
+
 func _do_restart() -> void:
 	if MissionManager.mission.is_empty():
 		return
+	var editor_was_open := await _close_editor_for_reset()
 	MissionManager.restart_mission()
+	if editor_was_open:
+		_open_editor()
 	var r: RichTextLabel = _dlg_hint.get_node("Text")
 	r.clear()
 	r.append_text("[b]⟲ Misión reiniciada[/b]
@@ -648,6 +666,6 @@ func _do_restart() -> void:
 • Tu copia del proyecto ([code]%s[/code]) ha vuelto al código de partida.
 • El PLC está recibiendo otra vez el programa de partida.
 
-[color=#ffb040][b]En el OpenPLC Editor:[/b][/color] si la pestaña [code]main[/code] no tiene cambios sin guardar, el Editor [b]se actualiza solo[/b] con el código de partida. Si la pestaña tiene un [b]*[/b] (cambios sin guardar), ciérrala sin guardar y vuelve a abrir [code]main[/code]. Ojo: si guardas o haces Upload desde la versión vieja, volverás a escribir tu código encima." % Catalog.relative_path(MissionManager.mission))
+[color=#ffb040][b]OpenPLC Editor:[/b][/color] si estaba abierto, se ha cerrado [b]sin guardar[/b] y se ha vuelto a abrir. Abre el proyecto con [b]Open[/b] (o desde Recientes) y pega la ruta (ya copiada): verás el código de partida." % Catalog.relative_path(MissionManager.mission))
 	_dlg_hint.title = "⟲ Misión reiniciada"
 	_dlg_hint.popup_centered()
