@@ -43,6 +43,22 @@ Arriba a la derecha, el **historial de eventos** con hora. Al superarlo todo: pa
 
 Arquitectura (autoloads en `scripts/core/`): `PLCBridge`, `SignalManager`, `AlarmManager`, `ChecklistManager`, `CheckpointManager`, `MissionManager`; UI en `scripts/ui/hmi_manager.gd`. Ver `documentation/PROGRESS.md`.
 
+## 📁 Rutas y portabilidad
+
+El juego **no tiene rutas fijas**. Cada misión guarda solo su ruta **relativa** (`plc/missions/<id>/editor_project`), y el juego calcula la raíz del proyecto **en el momento**, a partir de su propia carpeta (`godot\` → `..`). Así que si el proyecto está en otro disco, en otro PC o lo clonas desde GitHub, todo funciona sin cambiar nada:
+
+| Proyecto instalado en | Ruta del proyecto de la misión 01-B |
+|---|---|
+| `D:\IndustrialFactorySimulator` | `D:\IndustrialFactorySimulator\plc\missions\m01b_find_bug\editor_project` |
+| `C:\Juegos\IFS` | `C:\Juegos\IFS\plc\missions\m01b_find_bug\editor_project` |
+
+- **Estructura obligatoria:** `godot\` y `plc\` tienen que seguir siendo **carpetas hermanas** dentro de la misma raíz (como en el repositorio).
+- El **briefing** muestra la ruta relativa. El botón **🛠️ Abrir en OpenPLC Editor** copia al portapapeles la ruta **completa de ese PC**, porque la ventana *Open* del OpenPLC Editor 4.3.5 la necesita (el Editor no acepta abrir un proyecto por línea de comandos).
+- **OpenPLC Editor:** el juego busca `%LOCALAPPDATA%\Programs\OpenPLC Editor\OpenPLC Editor.exe` (su instalación por usuario). Si está en otro sitio, define la variable de entorno `OPENPLC_EDITOR_EXE` con la ruta del `.exe` (código: `scripts/core/editor_launcher.gd`).
+- La **pasarela, el MCP y los scripts de Python** también usan rutas relativas a su propio archivo.
+- El **OpenPLC Runtime** puede estar instalado donde sea: el juego no lo busca, solo habla con él por red (`localhost`).
+- Los **checkpoints** se guardan en `%APPDATA%\Godot\app_userdata\Industrial Factory Simulator\checkpoints.json`.
+
 ## Cómo lanzarlo
 
 1. **Un solo** OpenPLC Runtime en marcha, con `01_start_stop` o `02_start_warning` cargado y en RUN (Godot sirve para los dos).
