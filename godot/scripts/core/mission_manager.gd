@@ -55,6 +55,8 @@ var _lamp_on_t := 0.0
 var _lamp_off_t := 0.0
 var _mismatch_t := 0.0
 var _cancel_t := -1.0
+var _settle_t := -1.0          # espera tras cargar un programa para tener datos frescos del PLC
+var _wait_stop_t := -1.0       # esperando a que la cinta quede parada antes de empezar
 var _pending_load := ""        # "starter"/"solution" pendiente de enviar cuando conecte la pasarela
 
 
@@ -173,7 +175,7 @@ func _on_program_status(info: Dictionary) -> void:
 				phase = Phase.ACTIVE
 			_reset_timers()
 			ChecklistManager.reset(false)
-			_begin_tests()
+			_settle_t = 1.2   # el PLC acaba de reiniciarse: esperar datos frescos antes de evaluar
 		"error":
 			program_state.emit("error", str(info.get("detail", "")))
 			AlarmManager.log_event("Error cargando %s" % which, "alarm")
@@ -212,6 +214,8 @@ func _reset_timers() -> void:
 	_lamp_off_t = 0.0
 	_mismatch_t = 0.0
 	_cancel_t = -1.0
+	_settle_t = -1.0
+	_wait_stop_t = -1.0
 
 
 func _on_signal(sig: String, v: Variant, old: Variant) -> void:
@@ -235,7 +239,10 @@ func _on_signal(sig: String, v: Variant, old: Variant) -> void:
 				_mark("plc_online", CL.Status.PASSED, "datos del PLC recibidos")
 				if _has("no_autostart") and _st("no_autostart") == CL.Status.PENDING:
 					if motor:
-						_mark("no_autostart", CL.Status.FAILED, "la cinta ya estaba en marcha: pulsa STOP y '↻ Repetir pruebas fallidas'")
+						# Estado heredado de antes: se para la cinta y la prueba empieza desde parado.
+						PLCBridge.send_command("stop")
+						_wait_stop_t = 0.0
+						_mark("no_autostart", CL.Status.RUNNING, "parando la cinta para empezar desde parado…")
 					else:
 						_noauto_t = 0.0
 						_mark("no_autostart", CL.Status.RUNNING, "observando 3 s…")
@@ -321,6 +328,21 @@ func _process(delta: float) -> void:
 	if phase != Phase.ACTIVE or not PLCBridge.online:
 		return
 	var motor := SignalManager.is_on("motor")
+	if _settle_t >= 0.0:
+		_settle_t -= delta
+		if _settle_t < 0.0:
+			_begin_tests()
+		return
+	if _wait_stop_t >= 0.0:
+		_wait_stop_t += delta
+		if not motor:
+			_wait_stop_t = -1.0
+			_noauto_t = 0.0
+			_mark("no_autostart", CL.Status.RUNNING, "cinta parada: observando 3 s…")
+		elif _wait_stop_t > 3.0:
+			_wait_stop_t = -1.0
+			_mark("no_autostart", CL.Status.FAILED, "no se consiguió parar la cinta con STOP (¿falta AND Run_Permit?)")
+		return
 	if mission.get("checklist") == "m02":
 		_process_m02(delta, motor)
 	else:
