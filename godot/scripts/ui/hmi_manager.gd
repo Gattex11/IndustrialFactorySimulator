@@ -307,7 +307,7 @@ func _select(id: String) -> void:
 
 func _start_selected() -> void:
 	var m := Catalog.get_mission(_select_id)
-	if not MissionManager.is_completed(_select_id) and Catalog.workspace_modified(m):
+	if Catalog.workspace_modified(m):   # también en misiones ya superadas
 		_ask_fresh.dialog_text = "Tu copia de la Misión %s tiene cambios de un intento anterior.
 
 ¿Quieres empezar de cero (código de partida, con el bug) o continuar con tu código?
