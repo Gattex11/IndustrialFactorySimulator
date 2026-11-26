@@ -52,3 +52,6 @@ Desktop.ini
 
 # ===== Herramientas descargadas (no versionar) =====
 tools/
+
+# ===== Espacio de trabajo del jugador (copias de las misiones que edita en el Editor) =====
+workspace/

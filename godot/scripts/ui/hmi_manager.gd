@@ -328,7 +328,7 @@ func _build_dialogs() -> void:
 	_dlg_solution.custom_action.connect(_on_solution_action)
 	_confirm_restart = ConfirmationDialog.new()
 	_confirm_restart.title = "Reiniciar misión"
-	_confirm_restart.dialog_text = "Se perderá:\n • el checkpoint de esta misión (si estaba superada)\n • el estado del checklist (todo vuelve a pendiente)\n • el programa del PLC: se vuelve a cargar el programa de PARTIDA\n   (tu código del Editor no se borra: sigue en su carpeta)\n\n¿Reiniciar la misión?"
+	_confirm_restart.dialog_text = "Se perderá:\n • el checkpoint de esta misión (si estaba superada)\n • el estado del checklist (todo vuelve a pendiente)\n • el programa del PLC: se vuelve a cargar el programa de PARTIDA\n • tu proyecto del Editor (workspace/missions/…) vuelve al código de partida:\n   si lo tienes abierto en el Editor, ciérralo SIN guardar y vuelve a abrirlo\n\n¿Reiniciar la misión?"
 	_confirm_restart.ok_button_text = "Reiniciar"
 	_confirm_restart.cancel_button_text = "Cancelar"
 	_confirm_restart.confirmed.connect(func() -> void: MissionManager.restart_mission())

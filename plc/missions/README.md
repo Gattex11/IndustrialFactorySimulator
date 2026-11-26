@@ -10,7 +10,7 @@ El jugador programa o arregla el PLC en el OpenPLC Editor; el juego (Godot) vali
 | 4 | [01-D STOP no para](m01d_stop_ignored/README.md) | El paro no actúa (falta `AND Run_Permit`) |
 | 5 | [02 Añade el aviso (TON)](m02_add_ton/README.md) | Baliza 3 s antes de arrancar; STOP la cancela |
 
-Cada carpeta: `editor_project/` (programa de partida, con el servidor `modbus_lab` ya configurado para que el Upload funcione), `solution.st`, `README.md`.
+Cada carpeta es la **plantilla** (no se edita): el juego la copia a `workspace/missions/<id>/editor_project` (ignorado por Git) y es esa copia la que abres en el Editor. Cada carpeta: `editor_project/` (programa de partida, con el servidor `modbus_lab` ya configurado para que el Upload funcione), `solution.st`, `README.md`.
 
 La pasarela (`python/gateway/gateway.py`) carga el programa de partida (o la solución) cuando el juego lo pide: `{"type":"command","action":"load_program","mission":"<id>","which":"starter"|"solution"}`. Compila con STruC++ y lo sube con el código del MCP.
 

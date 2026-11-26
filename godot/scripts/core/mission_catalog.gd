@@ -129,9 +129,19 @@ static func vars_for(m: Dictionary) -> Array:
 	return VARS_01 + VARS_02_EXTRA if m.get("vars", "01") == "02" else VARS_01
 
 
-static func relative_path(m: Dictionary) -> String:
-	## Ruta relativa a la raíz del repositorio (el juego vive en <raíz>/godot).
+## Dos copias de cada misión:
+##  - plantilla (en Git, no se toca):   plc/missions/<id>/editor_project
+##  - espacio de trabajo del jugador:   workspace/missions/<id>/editor_project  (gitignored)
+## El Editor abre SIEMPRE el espacio de trabajo; así tus cambios no estropean la misión
+## y "Reiniciar misión" puede devolverte al programa de partida.
+
+static func template_relative(m: Dictionary) -> String:
 	return "plc/missions/%s/editor_project" % m["id"]
+
+
+static func relative_path(m: Dictionary) -> String:
+	## Ruta relativa (a la raíz del repositorio) del proyecto que abre el jugador.
+	return "workspace/missions/%s/editor_project" % m["id"]
 
 
 static func project_root() -> String:
@@ -139,10 +149,33 @@ static func project_root() -> String:
 	return ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 
 
-static func editor_path(m: Dictionary) -> String:
-	## Ruta absoluta en ESTE equipo, resuelta en tiempo de ejecución (con \ en Windows).
-	var p := project_root().path_join(relative_path(m)).simplify_path()
+static func _native(p: String) -> String:
 	return p.replace("/", "\\") if OS.get_name() == "Windows" else p
+
+
+static func editor_path(m: Dictionary) -> String:
+	## Ruta absoluta en ESTE equipo del proyecto del jugador (se crea desde la plantilla si falta).
+	ensure_workspace(m)
+	return _native(project_root().path_join(relative_path(m)).simplify_path())
+
+
+static func ensure_workspace(m: Dictionary, reset := false) -> void:
+	var dst := project_root().path_join(relative_path(m)).simplify_path()
+	if DirAccess.dir_exists_absolute(dst) and not reset:
+		return
+	_copy_dir(project_root().path_join(template_relative(m)).simplify_path(), dst)
+
+
+static func _copy_dir(src: String, dst: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dst)
+	var d := DirAccess.open(src)
+	if d == null:
+		return
+	for f in d.get_files():
+		DirAccess.copy_absolute(src.path_join(f), dst.path_join(f))
+	for sub in d.get_directories():
+		if sub != "build":
+			_copy_dir(src.path_join(sub), dst.path_join(sub))
 
 
 static func solution_code(m: Dictionary) -> String:
