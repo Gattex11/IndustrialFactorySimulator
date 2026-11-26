@@ -7,6 +7,7 @@ extends Node
 signal state_received(state: Dictionary)
 signal connection_changed(connected: bool)   # WebSocket con la pasarela
 signal online_changed(online: bool)          # PLC realmente online (datos frescos)
+signal program_status(info: Dictionary)      # carga de programa: {state: loading|ok|error, mission, detail}
 
 const STALE_S := 1.5
 
@@ -42,10 +43,14 @@ func _process(delta: float) -> void:
 			connection_changed.emit(true)
 		while _ws.get_available_packet_count() > 0:
 			var data = JSON.parse_string(_ws.get_packet().get_string_from_utf8())
-			if typeof(data) == TYPE_DICTIONARY and data.get("type") == "state":
+			if typeof(data) != TYPE_DICTIONARY:
+				continue
+			if data.get("type") == "state":
 				last_state = data
 				_since_state = 0.0
 				state_received.emit(data)
+			elif data.get("type") == "program":
+				program_status.emit(data)
 	elif st == WebSocketPeer.STATE_CLOSED:
 		if _connected:
 			_connected = false
@@ -64,6 +69,14 @@ func _process(delta: float) -> void:
 func send_command(action: String) -> void:
 	if _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
 		_ws.send_text(JSON.stringify({"type": "command", "action": action}))
+
+
+func load_program(mission: String, which := "starter") -> bool:
+	## Pide a la pasarela que compile y suba el programa de partida (o la solución) de una misión.
+	if _ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
+		return false
+	_ws.send_text(JSON.stringify({"type": "command", "action": "load_program", "mission": mission, "which": which}))
+	return true
 
 
 func is_gateway_connected() -> bool:

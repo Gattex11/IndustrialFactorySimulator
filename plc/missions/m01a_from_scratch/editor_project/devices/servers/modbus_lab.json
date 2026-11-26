@@ -1,0 +1,31 @@
+{
+  "name": "modbus_lab",
+  "protocol": "modbus-tcp",
+  "modbusSlaveConfig": {
+    "enabled": true,
+    "transports": [
+      "tcp"
+    ],
+    "networkInterface": "",
+    "port": 502,
+    "slaveId": 1,
+    "bufferMapping": {
+      "holdingRegisters": {
+        "qwCount": 1024,
+        "mwCount": 1024,
+        "mdCount": 0,
+        "mlCount": 0
+      },
+      "coils": {
+        "qxBits": 8192,
+        "mxBits": 0
+      },
+      "discreteInputs": {
+        "ixBits": 8192
+      },
+      "inputRegisters": {
+        "iwCount": 1024
+      }
+    }
+  }
+}

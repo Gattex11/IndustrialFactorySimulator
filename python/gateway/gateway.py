@@ -29,6 +29,18 @@ from pymodbus.client import AsyncModbusTcpClient
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "electrical"))
 from model import ElectricalModel  # noqa: E402  (capa eléctrica didáctica)
 
+ROOT = Path(__file__).resolve().parents[2]
+MISSIONS_DIR = ROOT / "plc" / "missions"
+CONFIG_BLOCK = """
+CONFIGURATION Config0
+  RESOURCE Res0 ON PLC
+    TASK task0(INTERVAL := T#20ms, PRIORITY := 0);
+    PROGRAM instance0 WITH task0 : main;
+  END_RESOURCE
+END_CONFIGURATION
+"""
+_program_busy = False
+
 MODBUS_HOST = os.environ.get("OPENPLC_MODBUS_HOST", "127.0.0.1")
 MODBUS_PORT = int(os.environ.get("OPENPLC_MODBUS_PORT", "502"))
 WS_HOST = os.environ.get("GATEWAY_WS_HOST", "127.0.0.1")
@@ -107,6 +119,43 @@ async def pulse(register: int) -> None:
             await mb.write_register(register, 0)
 
 
+def _upload_mission_program(mission: str, which: str) -> dict:
+    """Compila (STruC++) y sube al Runtime el programa de partida o la solución de una misión."""
+    import re
+    import tempfile
+    if not re.fullmatch(r"[a-z0-9_]+", mission or ""):
+        return {"ok": False, "detail": "id de misión no válido"}
+    base = MISSIONS_DIR / mission
+    src = base / "editor_project" / "pous" / "programs" / "main.st" if which == "starter" else base / "solution.st"
+    if not src.exists():
+        return {"ok": False, "detail": f"no existe {src.relative_to(ROOT)}"}
+    sys.path.insert(0, str(ROOT / "python" / "mcp" / "openplc_mcp"))
+    import server as openplc  # reutiliza el código del MCP (login, STruC++, upload, start)
+    with tempfile.TemporaryDirectory() as tmp:
+        st = Path(tmp) / f"{mission}.st"
+        st.write_text(src.read_text(encoding="utf-8") + CONFIG_BLOCK, encoding="utf-8")
+        r = openplc.upload_program(str(st), start=True)
+    ok = r.get("compilation") == "SUCCESS"
+    return {"ok": ok, "detail": "programa cargado y en RUN" if ok else str(r)[-600:]}
+
+
+async def load_program(mission: str, which: str) -> None:
+    global _program_busy
+    if _program_busy:
+        return
+    _program_busy = True
+    websockets.broadcast(clients, json.dumps({"type": "program", "state": "loading", "mission": mission, "which": which}))
+    log.info("Cargando programa %s de %s…", which, mission)
+    try:
+        res = await asyncio.to_thread(_upload_mission_program, mission, which)
+    except Exception as e:  # noqa: BLE001
+        res = {"ok": False, "detail": str(e)}
+    _program_busy = False
+    log.info("Programa %s: %s", mission, "OK" if res["ok"] else res["detail"])
+    websockets.broadcast(clients, json.dumps({"type": "program", "state": "ok" if res["ok"] else "error",
+                                              "mission": mission, "which": which, "detail": res["detail"]}))
+
+
 async def handle(ws) -> None:
     clients.add(ws)
     log.info("Cliente conectado (%d)", len(clients))
@@ -125,6 +174,8 @@ async def handle(ws) -> None:
                 asyncio.create_task(pulse(HR_CMD_START))
             elif action == "stop":
                 asyncio.create_task(pulse(HR_CMD_STOP))
+            elif action == "load_program":   # {"mission": "m01b_find_bug", "which": "starter"|"solution"}
+                asyncio.create_task(load_program(str(msg.get("mission", "")), str(msg.get("which", "starter"))))
     except websockets.ConnectionClosed:
         pass
     finally:

@@ -22,6 +22,10 @@ OpenPLC Runtime (01_start_stop)  ⇄ Modbus TCP 502 ⇄  python/gateway/gateway.
 
 **Godot solo representa**: la cinta se mueve únicamente si el PLC informa `motor = true`. Los botones envían una orden a la pasarela, que da un pulso en `CMD_Start` (`%MW100`) o `CMD_Stop` (`%MW101`); el PLC decide.
 
+## Modo técnico: misiones de programación
+
+Al abrir el juego aparece el **selector de misiones** (ver `plc/missions/README.md`). Elige una, lee el encargo y pulsa **▶ Comenzar misión**: la pasarela carga el programa de partida en el PLC. Después, en el OpenPLC Editor, abre la carpeta de la misión, arréglala y haz **Upload**. Botones: ☰ Misiones · 📋 Misión · 📋 Variables · 💡 Pista · 📖 Solución · ⟲ Reiniciar. Para pruebas: `Godot.exe --path . -- --mission=m01b_find_bug` empieza directamente esa misión.
+
 ## Misión 01 — Puesta en marcha de la línea 01 · Fase 1 (Hito A)
 
 Arriba a la izquierda, el **checklist** se valida solo **observando las señales reales del PLC** (no por pulsar botones):
