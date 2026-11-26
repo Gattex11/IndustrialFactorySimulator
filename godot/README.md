@@ -65,6 +65,8 @@ Estado (pasarela → Godot, cada ~100 ms):
 
 ```json
 {"type":"command","action":"start"}   {"type":"command","action":"stop"}
+
+START / STOP son **pulsadores momentáneos**: al apretar el botón se envía `start_down` (CMD_Start = 1) y se repite cada 0,5 s mientras se mantiene (keepalive); al soltar, `start_up` (CMD_Start = 0). Si la pasarela deja de recibir el keepalive durante 1,5 s (ventana sin foco, juego cerrado, red caída), **suelta el botón sola** (watchdog de seguridad). También acepta `press_start` / `release_start`. `start` / `stop` siguen existiendo como pulso corto de 0,3 s (compatibilidad).
 ```
 
 ## Verificado (25/11/2026)
