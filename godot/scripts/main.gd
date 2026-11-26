@@ -308,7 +308,9 @@ func _build_hud() -> void:
 	add_child(layer)
 	var panel := PanelContainer.new()
 	layer.add_child(panel)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE, 16)
+	# Abajo en el centro: así no se solapa con el panel de misión (arriba a la izquierda)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_KEEP_SIZE, 16)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
@@ -320,6 +322,7 @@ func _build_hud() -> void:
 	title.add_theme_font_size_override("font_size", 20)
 	box.add_child(title)
 	_lbl_conn = Label.new()
+	_lbl_conn.visible = false   # el estado PLC ONLINE/OFFLINE ya está en el panel de misión
 	box.add_child(_lbl_conn)
 	_lbl_motor = Label.new()
 	_lbl_motor.add_theme_font_size_override("font_size", 22)
