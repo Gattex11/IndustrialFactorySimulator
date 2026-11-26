@@ -52,7 +52,8 @@ Lo primero al abrir el juego es una **nota del técnico anterior** con los datos
 - **📄 Abrir .env**: abre el archivo en el Bloc de notas.
 - Solo se muestran las variables `OPENPLC_*`; del resto (Supabase, n8n…) solo se listan los **nombres**, nunca los valores. Los valores no se escriben en el historial, ni en los checkpoints, ni en ningún archivo.
 - Si falta el `.env`: copia `.env.example` como `.env` y rellénalo (el botón abre la carpeta).
-- **Entrar — ya he iniciado sesión ✅** pasa al selector de misiones. Se puede volver a abrir con **🔑 Credenciales**.
+- **Entrar — ya he iniciado sesión ✅** pasa al selector de misiones.
+- Durante la misión, **un solo botón: 🛠️ Abrir OpenPLC Editor** abre (o enfoca) el Editor y muestra en el mismo panel los pasos, la ruta del proyecto de la misión (📋 copiar ruta, 📂 carpeta) y el acceso al Runtime (usuario, contraseña, 🔎 verificar).
 
 Estos datos se usan en el **OpenPLC Editor** (al conectar con el dispositivo o al hacer Upload): el Runtime v4 no tiene página web.
 
