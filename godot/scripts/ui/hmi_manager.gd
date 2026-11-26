@@ -330,7 +330,7 @@ func _build_dialogs() -> void:
 	_confirm_restart.dialog_text = "Se perderá:\n • el checkpoint de esta misión (si estaba superada)\n • el estado del checklist (todo vuelve a pendiente)\n • el programa del PLC: se vuelve a cargar el programa de PARTIDA\n • tu proyecto del Editor (workspace/missions/…) vuelve al código de partida:\n   si lo tienes abierto en el Editor, ciérralo SIN guardar y vuelve a abrirlo\n\n¿Reiniciar la misión?"
 	_confirm_restart.ok_button_text = "Reiniciar"
 	_confirm_restart.cancel_button_text = "Cancelar"
-	_confirm_restart.confirmed.connect(func() -> void: MissionManager.restart_mission())
+	_confirm_restart.confirmed.connect(_do_restart)
 	add_child(_confirm_restart)
 
 
@@ -356,6 +356,7 @@ func _show_vars() -> void:
 func _show_hint() -> void:
 	if MissionManager.mission.is_empty():
 		return
+	_dlg_hint.title = "💡 Pista"
 	var h := MissionManager.use_hint()
 	var r: RichTextLabel = _dlg_hint.get_node("Text")
 	r.clear()
@@ -508,7 +509,8 @@ func _open_credentials(project_path := "", launch: Dictionary = {}) -> void:
 		_ink(_cred_box, state, 13, Color(0.6, 0.1, 0.05) if err != "" else Color(0.15, 0.12, 0.05))
 		_ink(_cred_box, "1. Inicia sesión en el Runtime con el usuario y la contraseña (abajo).
 2. Open → barra de dirección → Ctrl+V (ruta ya copiada) → Enter → Seleccionar carpeta.
-3. Arregla main → Upload → vuelve al juego.", 13)
+3. Para el Debug si está activo → arregla main → Upload → vuelve al juego.", 13)
+		_ink(_cred_box, "ℹ En el OpenPLC Editor, «Upload» envía el programa del PC al PLC. En Siemens, Rockwell y casi todo el software industrial eso se llama «Download» (y su «Upload» es al revés: leer el programa del PLC al PC).", 11, Color(0.35, 0.3, 0.2))
 		var rowp := HBoxContainer.new()
 		rowp.add_theme_constant_override("separation", 8)
 		_cred_box.add_child(rowp)
@@ -602,3 +604,17 @@ func _close_credentials() -> void:
 	_cred_panel.visible = false
 	if MissionManager.mission.is_empty():
 		_open_selector()
+
+
+func _do_restart() -> void:
+	MissionManager.restart_mission()
+	var r: RichTextLabel = _dlg_hint.get_node("Text")
+	r.clear()
+	r.append_text("[b]⟲ Misión reiniciada[/b]
+
+• Tu copia del proyecto ([code]%s[/code]) ha vuelto al código de partida.
+• El PLC está recibiendo otra vez el programa de partida.
+
+[color=#ffb040][b]Importante:[/b][/color] el OpenPLC Editor [b]no recarga[/b] los archivos que cambian por fuera. Si tienes el proyecto abierto, [b]ciérralo SIN guardar[/b] y vuelve a abrirlo (🛠️). Si guardas o haces Upload desde la versión vieja, volverás a sobrescribir el código de partida." % Catalog.relative_path(MissionManager.mission))
+	_dlg_hint.title = "⟲ Misión reiniciada"
+	_dlg_hint.popup_centered()
