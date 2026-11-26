@@ -17,7 +17,7 @@ PROGRAM main
 Run_Permit := NOT PB_Stop AND (CMD_Stop = 0);
 
 (* 2. Motor *)
-Motor := (PB_Start OR (CMD_Start = 1) OR Motor) AND Run_Permit;
+Motor := (PB_Start OR (CMD_Start = 1)) AND Run_Permit;
 
 (* 3. The lamp shows the motor state *)
 Run_Lamp := Motor;
