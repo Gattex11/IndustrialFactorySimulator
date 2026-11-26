@@ -66,7 +66,7 @@ func _ready() -> void:
 	for e in AlarmManager.events:
 		_on_event(e)
 	_on_online(PLCBridge.online)
-	_open_credentials()   # lo primero al entrar: el acceso al PLC (nota del técnico anterior)
+	_open_selector()   # lo primero al entrar: la misión. El acceso al PLC está en 🛠️ Abrir OpenPLC Editor
 	for arg in OS.get_cmdline_user_args():   # p. ej.: Godot.exe --path . -- --mission=m01b_find_bug
 		if arg == "--editor-panel":   # solo para capturas/pruebas: muestra el panel sin lanzar el Editor
 			_select_id = Catalog.MISSIONS[0]["id"]
