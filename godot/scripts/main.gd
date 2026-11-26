@@ -479,7 +479,7 @@ func _refresh_hud() -> void:
 		var left := maxf(0.0, 3.0 - warning_ms / 1000.0)
 		_lbl_warning.text = "WARNING: starting in %d…" % ceili(left)
 	else:
-		_lbl_warning.text = ""
+		_lbl_warning.text = "⏳ Cargando programa en el PLC, espera… (%d s)" % MissionManager.loading_seconds() if MissionManager.is_loading() else ""
 
 
 # ------------------------------------------------------------------ datos PLC
@@ -510,6 +510,15 @@ func _on_state(s: Dictionary) -> void:
 
 # ------------------------------------------------------------------ animación
 func _process(delta: float) -> void:
+	# Mientras se carga un programa en el PLC, START/STOP quedan bloqueados (evita líos).
+	var loading := MissionManager.is_loading()
+	for action in _hold_buttons:
+		var btn: Button = _hold_buttons[action]
+		if loading and not btn.disabled and btn.button_pressed:
+			plc.send_command(action + "_up")
+		btn.disabled = loading
+	if loading:
+		_lbl_warning.text = "⏳ Cargando programa en el PLC, espera… (%d s)" % MissionManager.loading_seconds()
 	_keepalive_t += delta
 	if _keepalive_t >= 0.5:
 		_keepalive_t = 0.0

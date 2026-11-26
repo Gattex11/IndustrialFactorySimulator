@@ -46,6 +46,7 @@ var _pw_visible := false
 var _dlg_hint: AcceptDialog
 var _dlg_solution: AcceptDialog
 var _confirm_restart: ConfirmationDialog
+var _ask_fresh: ConfirmationDialog
 
 
 func _ready() -> void:
@@ -276,7 +277,7 @@ func _open_selector(preselect := "") -> void:
 		var locked := not prev_done
 		var stars := "⭐".repeat(MissionManager.stars_of(m["id"])) if done else ""
 		var b := Button.new()
-		b.text = "%s %s  %s%s" % [m["code"], m["title"], stars, "  🔒" if locked else ""]
+		b.text = "Misión %s · %s  %s%s" % [m["code"], m["title"], stars, "  🔒" if locked else ""]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.disabled = locked and not LEARNING_MODE
 		b.pressed.connect(_select.bind(m["id"]))
@@ -291,7 +292,7 @@ func _open_selector(preselect := "") -> void:
 func _select(id: String) -> void:
 	_select_id = id
 	var m := Catalog.get_mission(id)
-	var t := "[font_size=20][b]%s — %s[/b][/font_size]\n\n" % [m["code"], m["title"]]
+	var t := "[font_size=20][b]Misión %s — %s[/b][/font_size]\n\n" % [m["code"], m["title"]]
 	t += "[b]📨 Encargo[/b]\n%s\n\n[b]🎯 Objetivo[/b]\n%s\n\n" % [m["brief"], m["goal"]]
 	t += Catalog.STEPS % Catalog.relative_path(m)
 	t += "\n\n[b]✅ Pruebas que validará el juego[/b]\n"
@@ -305,6 +306,22 @@ func _select(id: String) -> void:
 
 
 func _start_selected() -> void:
+	var m := Catalog.get_mission(_select_id)
+	if not MissionManager.is_completed(_select_id) and Catalog.workspace_modified(m):
+		_ask_fresh.dialog_text = "Tu copia de la Misión %s tiene cambios de un intento anterior.
+
+¿Quieres empezar de cero (código de partida, con el bug) o continuar con tu código?
+
+(En los dos casos el PLC empieza con el programa de partida; tu código llega al PLC cuando hagas Upload.)" % m["code"]
+		_ask_fresh.popup_centered()
+		return
+	_really_start(false)
+
+
+func _really_start(reset_code: bool) -> void:
+	if reset_code:
+		Catalog.ensure_workspace(Catalog.get_mission(_select_id), true)
+		AlarmManager.log_event("Copia de trabajo devuelta al código de partida")
 	MissionManager.select_mission(_select_id)
 	var m := MissionManager.mission
 	_mission_title.text = "MISIÓN %s · %s" % [m["code"], m["title"]]
@@ -332,6 +349,13 @@ func _build_dialogs() -> void:
 	_confirm_restart.cancel_button_text = "Cancelar"
 	_confirm_restart.confirmed.connect(_do_restart)
 	add_child(_confirm_restart)
+	_ask_fresh = ConfirmationDialog.new()
+	_ask_fresh.title = "¿Empezar de cero?"
+	_ask_fresh.ok_button_text = "Empezar de cero"
+	_ask_fresh.cancel_button_text = "Continuar con mi código"
+	_ask_fresh.confirmed.connect(_really_start.bind(true))
+	_ask_fresh.canceled.connect(_really_start.bind(false))
+	add_child(_ask_fresh)
 
 
 func _mission_or_selected() -> Dictionary:

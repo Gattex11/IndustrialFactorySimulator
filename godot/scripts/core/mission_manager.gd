@@ -104,12 +104,25 @@ func start_mission(load_starter := true) -> void:
 	mission_started.emit(mission_id)
 	if load_starter:
 		phase = Phase.LOADING
+		_loading_since = Time.get_ticks_msec() / 1000.0
 		if not PLCBridge.load_program(mission_id, "starter"):
 			_pending_load = "starter"
 			program_state.emit("loading", "Esperando a la pasarela para cargar el programa de partida… (¿lanzar_demo.bat?)")
 	else:
 		phase = Phase.ACTIVE
 		_begin_tests()
+
+
+var _loading_since := 0.0
+
+
+func is_loading() -> bool:
+	## True mientras se carga un programa en el PLC o se esperan datos frescos tras cargarlo.
+	return phase == Phase.LOADING or _settle_t >= 0.0
+
+
+func loading_seconds() -> int:
+	return int(Time.get_ticks_msec() / 1000.0 - _loading_since)
 
 
 func use_hint() -> String:
@@ -128,6 +141,7 @@ func see_solution() -> void:
 
 func load_solution_into_plc() -> void:
 	if PLCBridge.load_program(mission_id, "solution"):
+		_loading_since = Time.get_ticks_msec() / 1000.0
 		phase = Phase.LOADING if phase != Phase.COMPLETED else phase
 
 

@@ -2,13 +2,13 @@
 
 El jugador programa o arregla el PLC en el OpenPLC Editor; el juego (Godot) valida con un checklist que observa el PLC real.
 
-| Orden | Misión | Qué hay que hacer |
-|---|---|---|
-| 1 | [01-B Encuentra el bug](m01b_find_bug/README.md) | Falta la autorretención: la cinta solo va mientras mantienes START |
-| 2 | [01-A Desde cero](m01a_from_scratch/README.md) | Variables declaradas, sin lógica: escribe la marcha/paro |
-| 3 | [01-C El piloto mentiroso](m01c_lying_lamp/README.md) | El piloto verde dice lo contrario que el motor |
-| 4 | [01-D STOP no para](m01d_stop_ignored/README.md) | El paro no actúa (falta `AND Run_Permit`) |
-| 5 | [02 Añade el aviso (TON)](m02_add_ton/README.md) | Baliza 3 s antes de arrancar; STOP la cancela |
+| Orden | Misión | Carpeta | Qué hay que hacer |
+|---|---|---|---|
+| 1 | La cinta se para al soltar START | [m01b_find_bug](m01b_find_bug/README.md) | Falta la autorretención (`OR Motor`) |
+| 2 | El piloto mentiroso | [m01c_lying_lamp](m01c_lying_lamp/README.md) | El piloto verde dice lo contrario que el motor |
+| 3 | STOP no para | [m01d_stop_ignored](m01d_stop_ignored/README.md) | El paro no actúa (falta `AND Run_Permit`) |
+| 4 | Desde cero | [m01a_from_scratch](m01a_from_scratch/README.md) | Variables declaradas, sin lógica: escribe la marcha/paro |
+| 5 | Añade el aviso de arranque (TON) | [m02_add_ton](m02_add_ton/README.md) | Baliza 3 s antes de arrancar; STOP la cancela |
 
 Cada carpeta es la **plantilla** (no se edita): el juego la copia a `workspace/missions/<id>/editor_project` (ignorado por Git) y es esa copia la que abres en el Editor. Cada carpeta: `editor_project/` (programa de partida, con el servidor `modbus_lab` ya configurado para que el Upload funcione), `solution.st`, `README.md`.
 
