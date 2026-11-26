@@ -160,7 +160,10 @@ func _on_program_status(info: Dictionary) -> void:
 			program_state.emit("loading", "Compilando y cargando %s en el PLC…" % which)
 			AlarmManager.log_event("Cargando %s en el PLC (STruC++ → Runtime)…" % which)
 		"ok":
-			program_state.emit("ok", "%s cargado y en RUN" % which.capitalize())
+			if str(info.get("which", "")) == "solution":
+				program_state.emit("ok", "Solución cargada y en RUN")
+			else:
+				program_state.emit("ok", "Programa de partida cargado y en RUN. ➜ Paso siguiente: 🛠️ ábrelo en el OpenPLC Editor, arréglalo y haz Upload.")
 			AlarmManager.log_event("Programa cargado: %s" % which, "ok")
 			if phase == Phase.LOADING:
 				phase = Phase.ACTIVE

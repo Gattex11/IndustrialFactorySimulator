@@ -4,6 +4,7 @@ extends CanvasLayer
 
 const CL := preload("res://scripts/core/checklist_manager.gd")
 const Catalog := preload("res://scripts/core/mission_catalog.gd")
+const EditorLauncher := preload("res://scripts/core/editor_launcher.gd")
 
 ## Modo aprendizaje: todas las misiones se pueden elegir (las no desbloqueadas muestran 🔒 como aviso).
 const LEARNING_MODE := true
@@ -34,6 +35,7 @@ var _done_text: Label
 var _btn_next: Button
 
 var _dlg_vars: AcceptDialog
+var _dlg_editor: AcceptDialog
 var _dlg_hint: AcceptDialog
 var _dlg_solution: AcceptDialog
 var _confirm_restart: ConfirmationDialog
@@ -143,6 +145,10 @@ func _build_mission_panel() -> void:
 	_button(row2, "💡 Pista", _show_hint, "Pistas progresivas (3 niveles)")
 	_button(row2, "📖 Solución", _show_solution, "Código solución explicado línea a línea")
 	_button(row2, "⟲ Reiniciar", func() -> void: _confirm_restart.popup_centered(), "Reiniciar la misión desde cero")
+	var row3 := HBoxContainer.new()
+	box.add_child(row3)
+	_button(row3, "🛠️ Abrir en OpenPLC Editor", _open_editor, "Abre el Editor y copia la ruta del proyecto de la misión")
+	_button(row3, "📂 Abrir carpeta", _open_folder, "Abre la carpeta del proyecto en el Explorador")
 
 
 func _rebuild_rows() -> void:
@@ -242,6 +248,8 @@ func _build_select_panel() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
+	_button(row, "🛠️ Abrir en OpenPLC Editor", _open_editor)
+	_button(row, "📂 Abrir carpeta", _open_folder)
 	_button(row, "📋 Variables", _show_vars)
 	_button(row, "Cerrar", func() -> void: _select_panel.visible = false)
 	var go := _button(row, "▶ Comenzar misión", _start_selected)
@@ -299,6 +307,8 @@ func _start_selected() -> void:
 func _build_dialogs() -> void:
 	_dlg_vars = _dialog("📋 Variables de la misión", Vector2i(900, 600))
 	_rich(_dlg_vars, Vector2(860, 520)).name = "Text"
+	_dlg_editor = _dialog("🛠️ OpenPLC Editor", Vector2i(760, 360))
+	_rich(_dlg_editor, Vector2(720, 280)).name = "Text"
 	_dlg_hint = _dialog("💡 Pista", Vector2i(640, 260))
 	_rich(_dlg_hint, Vector2(600, 180)).name = "Text"
 	_dlg_solution = _dialog("📖 Solución", Vector2i(980, 620))
@@ -422,3 +432,49 @@ func _on_solution_action(action: StringName) -> void:
 	if action == &"load_solution":
 		MissionManager.load_solution_into_plc()
 		_dlg_solution.hide()
+
+
+# ------------------------------------------------------------------ atajos al Editor
+func _project_path() -> String:
+	var m := _mission_or_selected()
+	return Catalog.editor_path(m) if not m.is_empty() else ""
+
+
+func _open_editor() -> void:
+	var path := _project_path()
+	if path == "":
+		return
+	var r := EditorLauncher.open_editor(path)
+	var t := ""
+	if str(r["error"]) != "":
+		t = "[color=#ff6a5a]%s[/color]
+
+" % r["error"]
+	elif r["already_running"]:
+		t = "El OpenPLC Editor [b]ya está abierto[/b]: cámbiate a su ventana (Alt+Tab).
+
+"
+	else:
+		t = "Abriendo el [b]OpenPLC Editor[/b]…
+
+"
+	t += "El Editor no permite abrir un proyecto desde fuera, así que [b]ya te he copiado la ruta[/b] al portapapeles:
+[code]%s[/code]
+
+" % path
+	t += "1. En la pantalla de inicio del Editor pulsa [b]Open[/b] (si tienes otro proyecto abierto, ciérralo antes sin guardar).
+"
+	t += "2. En la ventana de carpetas, haz clic en la barra de dirección, [b]pega con Ctrl+V[/b] y pulsa Enter → [b]Seleccionar carpeta[/b].
+"
+	t += "3. Arregla el programa [code]main[/code] y pulsa [b]Upload[/b]. Después vuelve aquí."
+	var rt: RichTextLabel = _dlg_editor.get_node("Text")
+	rt.clear()
+	rt.append_text(t)
+	_dlg_editor.popup_centered()
+	AlarmManager.log_event("🛠️ OpenPLC Editor %s — ruta copiada" % ("ya abierto" if r["already_running"] else "lanzado"))
+
+
+func _open_folder() -> void:
+	var path := _project_path()
+	if path != "":
+		EditorLauncher.open_folder(path)
