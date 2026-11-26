@@ -113,3 +113,7 @@ IndustrialFactorySimulator/
 ## Documentación
 
 - [Roadmap maestro de desarrollo](documentation/ROADMAP.md)
+- [Juego (Godot): cómo se juega, misiones, rutas y portabilidad](godot/README.md)
+- [Documento de jugabilidad](documentation/GAMEPLAY_ROADMAP.md) · [Progreso por hitos](documentation/PROGRESS.md)
+- [Misiones del modo técnico](plc/missions/README.md)
+- [Capa eléctrica](electrical/README.md)
