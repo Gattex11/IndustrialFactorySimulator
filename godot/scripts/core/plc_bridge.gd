@@ -8,6 +8,7 @@ signal state_received(state: Dictionary)
 signal connection_changed(connected: bool)   # WebSocket con la pasarela
 signal online_changed(online: bool)          # PLC realmente online (datos frescos)
 signal program_status(info: Dictionary)      # carga de programa: {state: loading|ok|error, mission, detail}
+signal login_result(info: Dictionary)        # verificación de credenciales: {ok, user, plc, detail}
 
 const STALE_S := 1.5
 
@@ -51,6 +52,8 @@ func _process(delta: float) -> void:
 				state_received.emit(data)
 			elif data.get("type") == "program":
 				program_status.emit(data)
+			elif data.get("type") == "login":
+				login_result.emit(data)
 	elif st == WebSocketPeer.STATE_CLOSED:
 		if _connected:
 			_connected = false
