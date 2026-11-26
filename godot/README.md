@@ -43,6 +43,19 @@ Arriba a la derecha, el **historial de eventos** con hora. Al superarlo todo: pa
 
 Arquitectura (autoloads en `scripts/core/`): `PLCBridge`, `SignalManager`, `AlarmManager`, `ChecklistManager`, `CheckpointManager`, `MissionManager`; UI en `scripts/ui/hmi_manager.gd`. Ver `documentation/PROGRESS.md`.
 
+## 🔐 Pantalla de acceso (nota del técnico anterior)
+
+Lo primero al abrir el juego es una **nota del técnico anterior** con los datos de acceso al OpenPLC Runtime, leídos del `.env` de la raíz del proyecto (ruta relativa, igual que las misiones):
+
+- **Runtime** (`OPENPLC_URL`), **usuario** (`OPENPLC_USER`) y **contraseña** (`OPENPLC_PASSWORD`, oculta por defecto: botón 👁 para verla). Cada campo tiene **📋 Copiar**.
+- **🔎 Verificar acceso**: la pasarela hace login en el Runtime con esos datos y dice si son correctos.
+- **📄 Abrir .env**: abre el archivo en el Bloc de notas.
+- Solo se muestran las variables `OPENPLC_*`; del resto (Supabase, n8n…) solo se listan los **nombres**, nunca los valores. Los valores no se escriben en el historial, ni en los checkpoints, ni en ningún archivo.
+- Si falta el `.env`: copia `.env.example` como `.env` y rellénalo (el botón abre la carpeta).
+- **Entrar — ya he iniciado sesión ✅** pasa al selector de misiones. Se puede volver a abrir con **🔑 Credenciales**.
+
+Estos datos se usan en el **OpenPLC Editor** (al conectar con el dispositivo o al hacer Upload): el Runtime v4 no tiene página web.
+
 ## 📁 Rutas y portabilidad
 
 El juego **no tiene rutas fijas**. Cada misión guarda solo su ruta **relativa** (`plc/missions/<id>/editor_project`), y el juego calcula la raíz del proyecto **en el momento**, a partir de su propia carpeta (`godot\` → `..`). Así que si el proyecto está en otro disco, en otro PC o lo clonas desde GitHub, todo funciona sin cambiar nada:

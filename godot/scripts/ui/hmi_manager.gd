@@ -5,6 +5,7 @@ extends CanvasLayer
 const CL := preload("res://scripts/core/checklist_manager.gd")
 const Catalog := preload("res://scripts/core/mission_catalog.gd")
 const EditorLauncher := preload("res://scripts/core/editor_launcher.gd")
+const EnvReader := preload("res://scripts/core/env_reader.gd")
 
 ## Modo aprendizaje: todas las misiones se pueden elegir (las no desbloqueadas muestran 🔒 como aviso).
 const LEARNING_MODE := true
@@ -36,6 +37,12 @@ var _btn_next: Button
 
 var _dlg_vars: AcceptDialog
 var _dlg_editor: AcceptDialog
+var _cred_panel: PanelContainer
+var _cred_box: VBoxContainer
+var _cred_status: Label
+var _pw_label: Label
+var _pw_value := ""
+var _pw_visible := false
 var _dlg_hint: AcceptDialog
 var _dlg_solution: AcceptDialog
 var _confirm_restart: ConfirmationDialog
@@ -47,6 +54,8 @@ func _ready() -> void:
 	_build_select_panel()
 	_build_done_panel()
 	_build_dialogs()
+	_build_credentials_panel()
+	PLCBridge.login_result.connect(_on_login_result)
 	ChecklistManager.item_changed.connect(_on_item_changed)
 	ChecklistManager.list_reset.connect(_rebuild_rows)
 	AlarmManager.event_added.connect(_on_event)
@@ -57,7 +66,7 @@ func _ready() -> void:
 	for e in AlarmManager.events:
 		_on_event(e)
 	_on_online(PLCBridge.online)
-	_open_selector()
+	_open_credentials()   # lo primero al entrar: el acceso al PLC (nota del técnico anterior)
 	for arg in OS.get_cmdline_user_args():   # p. ej.: Godot.exe --path . -- --mission=m01b_find_bug
 		if arg.begins_with("--mission="):
 			_select(arg.trim_prefix("--mission="))
@@ -149,6 +158,7 @@ func _build_mission_panel() -> void:
 	box.add_child(row3)
 	_button(row3, "🛠️ Abrir en OpenPLC Editor", _open_editor, "Abre el Editor y copia la ruta del proyecto de la misión")
 	_button(row3, "📂 Abrir carpeta", _open_folder, "Abre la carpeta del proyecto en el Explorador")
+	_button(row3, "🔑 Credenciales", _open_credentials, "Usuario y contraseña del OpenPLC Runtime")
 
 
 func _rebuild_rows() -> void:
@@ -251,6 +261,7 @@ func _build_select_panel() -> void:
 	_button(row, "🛠️ Abrir en OpenPLC Editor", _open_editor)
 	_button(row, "📂 Abrir carpeta", _open_folder)
 	_button(row, "📋 Variables", _show_vars)
+	_button(row, "🔑 Credenciales", _open_credentials)
 	_button(row, "Cerrar", func() -> void: _select_panel.visible = false)
 	var go := _button(row, "▶ Comenzar misión", _start_selected)
 	go.add_theme_font_size_override("font_size", 18)
@@ -478,3 +489,117 @@ func _open_folder() -> void:
 	var path := _project_path()
 	if path != "":
 		EditorLauncher.open_folder(path)
+
+
+# ------------------------------------------------------------------ acceso al PLC (nota del técnico anterior)
+func _build_credentials_panel() -> void:
+	_cred_panel = PanelContainer.new()
+	add_child(_cred_panel)
+	_cred_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_cred_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_cred_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.98, 0.93, 0.62)          # papel de nota
+	sb.border_color = Color(0.75, 0.6, 0.2)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(4)
+	sb.set_content_margin_all(22)
+	sb.shadow_color = Color(0, 0, 0, 0.5)
+	sb.shadow_size = 10
+	_cred_panel.add_theme_stylebox_override("panel", sb)
+	_cred_box = VBoxContainer.new()
+	_cred_box.add_theme_constant_override("separation", 8)
+	_cred_box.custom_minimum_size = Vector2(640, 0)
+	_cred_panel.add_child(_cred_box)
+	_cred_panel.visible = false
+
+
+func _ink(parent: Node, text: String, size := 15, color := Color(0.15, 0.12, 0.05)) -> Label:
+	var l := _label(parent, text, size, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+func _open_credentials() -> void:
+	for c in _cred_box.get_children():
+		c.queue_free()
+	_pw_visible = false
+	var env := EnvReader.read_env()
+	_ink(_cred_box, "📌 Nota del técnico anterior", 22, Color(0.45, 0.25, 0.0))
+	_ink(_cred_box, "\"Te dejo configurado el acceso al PLC de la línea 01 (OpenPLC Runtime). Lo primero: entra con estos datos desde el OpenPLC Editor (Device → Configuration, o cuando te los pida al hacer Upload). ¡Suerte con la puesta en marcha!\"", 15)
+	if env.is_empty() or str(env.get("OPENPLC_PASSWORD", "")) == "":
+		_ink(_cred_box, "⚠ No encuentro el archivo .env (o le falta OPENPLC_PASSWORD).
+Copia .env.example como .env en la raíz del proyecto y rellena OPENPLC_URL, OPENPLC_USER y OPENPLC_PASSWORD.", 15, Color(0.6, 0.1, 0.05))
+		_ink(_cred_box, "Ruta esperada: %s" % EnvReader.env_path(), 12, Color(0.35, 0.3, 0.2))
+		var rowm := HBoxContainer.new()
+		_cred_box.add_child(rowm)
+		_button(rowm, "📂 Abrir carpeta del proyecto", func() -> void: OS.shell_open(EnvReader.env_path().get_base_dir()))
+	else:
+		_cred_field("Runtime (dirección)", str(env.get("OPENPLC_URL", "https://localhost:8443")), false)
+		_cred_field("Usuario", str(env.get("OPENPLC_USER", "")), false)
+		_cred_field("Contraseña", str(env.get("OPENPLC_PASSWORD", "")), true)
+		var others: Array = []
+		for k in env.keys():
+			if not str(k).begins_with("OPENPLC_"):
+				others.append(k)
+		if not others.is_empty():
+			_ink(_cred_box, "Otras variables del .env (no se muestran sus valores): " + ", ".join(PackedStringArray(others)), 11, Color(0.4, 0.35, 0.25))
+	_cred_status = _ink(_cred_box, "", 14, Color(0.2, 0.35, 0.1))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_cred_box.add_child(row)
+	_button(row, "🔎 Verificar acceso", _check_login, "Comprueba usuario y contraseña contra el Runtime (vía la pasarela)")
+	_button(row, "📄 Abrir .env", func() -> void: OS.create_process("notepad.exe", [EnvReader.env_path()]), "Abre el archivo .env en el Bloc de notas")
+	var go := _button(row, "Entrar — ya he iniciado sesión ✅", _close_credentials)
+	go.add_theme_font_size_override("font_size", 17)
+	_ink(_cred_box, "Nota: el Runtime v4 no tiene web; estos datos se usan desde el OpenPLC Editor.", 11, Color(0.4, 0.35, 0.25))
+	_select_panel.visible = false
+	_cred_panel.visible = true
+
+
+func _cred_field(title: String, value: String, secret: bool) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_cred_box.add_child(row)
+	var t := _ink(row, title + ":", 15, Color(0.35, 0.25, 0.05))
+	t.custom_minimum_size = Vector2(170, 0)
+	var v := _ink(row, ("•".repeat(12) if secret else value), 18, Color(0.05, 0.05, 0.05))
+	v.custom_minimum_size = Vector2(280, 0)
+	if secret:
+		_pw_label = v
+		_pw_value = value
+		_button(row, "👁", _toggle_pw, "Mostrar / ocultar")
+	_button(row, "📋 Copiar", _copy_value.bind(title, value), "Copiar al portapapeles")
+
+
+func _copy_value(title: String, value: String) -> void:
+	DisplayServer.clipboard_set(value)
+	_cred_status.text = "✔ %s copiado al portapapeles" % title
+
+
+func _toggle_pw() -> void:
+	_pw_visible = not _pw_visible
+	_pw_label.text = _pw_value if _pw_visible else "•".repeat(12)
+
+
+func _check_login() -> void:
+	_cred_status.text = "⏳ Comprobando con el Runtime…"
+	if not PLCBridge.is_gateway_connected():
+		_cred_status.text = "⚠ La pasarela no está conectada (¿lanzar_demo.bat?)"
+		return
+	PLCBridge.send_command("check_login")
+
+
+func _on_login_result(info: Dictionary) -> void:
+	if _cred_status == null:
+		return
+	if bool(info.get("ok", false)):
+		_cred_status.text = "✔ Acceso correcto: el Runtime acepta el usuario '%s' (PLC: %s)" % [info.get("user", ""), info.get("plc", "")]
+	else:
+		_cred_status.text = "✘ El Runtime rechaza las credenciales: revisa el .env"
+
+
+func _close_credentials() -> void:
+	_cred_panel.visible = false
+	if MissionManager.mission.is_empty():
+		_open_selector()

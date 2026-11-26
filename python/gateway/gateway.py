@@ -124,6 +124,22 @@ async def pulse(register: int) -> None:
             await mb.write_register(register, 0)
 
 
+def _check_login() -> dict:
+    sys.path.insert(0, str(ROOT / "python" / "mcp" / "openplc_mcp"))
+    import server as openplc
+    try:
+        openplc._login()
+        st = openplc.get_plc_status()
+        return {"ok": True, "user": openplc.USER, "url": openplc.URL, "plc": st.get("status", "")}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "detail": str(e)[:300]}
+
+
+async def check_login(ws) -> None:
+    res = await asyncio.to_thread(_check_login)
+    await ws.send(json.dumps({"type": "login", **res}))
+
+
 def _upload_mission_program(mission: str, which: str) -> dict:
     """Compila (STruC++) y sube al Runtime el programa de partida o la solución de una misión."""
     import re
@@ -209,6 +225,8 @@ async def handle(ws) -> None:
                 asyncio.create_task(pulse(HR_CMD_START))
             elif action == "stop":
                 asyncio.create_task(pulse(HR_CMD_STOP))
+            elif action == "check_login":   # verifica OPENPLC_USER/PASSWORD del .env contra el Runtime
+                asyncio.create_task(check_login(ws))
             elif action == "load_program":   # {"mission": "m01b_find_bug", "which": "starter"|"solution"}
                 asyncio.create_task(load_program(str(msg.get("mission", "")), str(msg.get("which", "starter"))))
     except websockets.ConnectionClosed:
