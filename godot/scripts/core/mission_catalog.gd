@@ -31,7 +31,7 @@ const PB_VS_CMD := """[b]¿Por qué PB_ y CMD_ separados?[/b]
 
 const STEPS := """[b]Cómo se juega[/b]
 1. Pulsa [b]▶ Comenzar misión[/b]: el juego carga en el PLC el programa de partida.
-2. En el OpenPLC Editor: [b]Open[/b] → carpeta [code]%s[/code] del proyecto (el botón [b]🛠️ Abrir en OpenPLC Editor[/b] copia la ruta completa)
+2. En el OpenPLC Editor: [b]Open[/b] → carpeta [code]%s[/code] del proyecto (el botón [b]🛠️ Abrir OpenPLC Editor[/b] copia la ruta y te da usuario y contraseña)
 3. Lee el código, arréglalo / escríbelo y pulsa [b]Upload[/b] (sobrescribe el programa del PLC).
 4. Vuelve al juego y prueba con START / STOP: el checklist se valida solo mirando el PLC.
 5. Si algo falla, lee el motivo, corrige, Upload y [b]↻ Repetir pruebas fallidas[/b]."""

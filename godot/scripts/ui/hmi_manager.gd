@@ -259,7 +259,7 @@ func _build_select_panel() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
-	_button(row, "🛠️ Abrir en OpenPLC Editor", _open_editor)
+	_button(row, "🛠️ Abrir OpenPLC Editor", _open_editor)
 	_button(row, "📋 Variables", _show_vars)
 	_button(row, "Cerrar", func() -> void: _select_panel.visible = false)
 	var go := _button(row, "▶ Comenzar misión", _start_selected)
