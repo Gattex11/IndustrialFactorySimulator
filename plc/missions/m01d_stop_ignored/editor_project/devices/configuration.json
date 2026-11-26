@@ -1,0 +1,6 @@
+{
+  "deviceBoard": "OpenPLC Runtime v4",
+  "communicationPort": "",
+  "runtimeIpAddress": "localhost",
+  "selectedPlatformOptions": {}
+}

@@ -1,8 +1,13 @@
 extends CanvasLayer
-## HMIManager: misión + checklist (arriba izquierda), historial de eventos
-## (arriba derecha), indicador PLC ONLINE/OFFLINE y pantalla "Misión superada".
+## HMIManager: selector de misiones + briefing, panel de misión con checklist,
+## historial de eventos, variables, pistas, solución y pantalla "Misión superada".
 
 const CL := preload("res://scripts/core/checklist_manager.gd")
+const Catalog := preload("res://scripts/core/mission_catalog.gd")
+
+## Modo aprendizaje: todas las misiones se pueden elegir (las no desbloqueadas muestran 🔒 como aviso).
+const LEARNING_MODE := true
+
 const ICON := {CL.Status.PENDING: "○", CL.Status.RUNNING: "◐", CL.Status.PASSED: "✔", CL.Status.FAILED: "✘"}
 const COLOR := {
 	CL.Status.PENDING: Color(0.7, 0.7, 0.7), CL.Status.RUNNING: Color(1.0, 0.75, 0.2),
@@ -10,38 +15,59 @@ const COLOR := {
 }
 const LEVEL_COLOR := {"info": "#d0d0d0", "ok": "#6cff7a", "warn": "#ffc040", "alarm": "#ff6a5a"}
 
+var _mission_title: Label
 var _online_badge: Label
-var _item_rows := {}            # id -> {"label": Label, "detail": Label}
+var _program_line: Label
+var _rows_box: VBoxContainer
+var _item_rows := {}
+var _btn_retry_failed: Button
 var _log: RichTextLabel
 var _log_panel: PanelContainer
+
+var _select_panel: PanelContainer
+var _select_list: VBoxContainer
+var _select_text: RichTextLabel
+var _select_id := ""
+
 var _done_panel: PanelContainer
 var _done_text: Label
-var _btn_retry_failed: Button
-var _confirm: ConfirmationDialog
+var _btn_next: Button
+
+var _dlg_vars: AcceptDialog
+var _dlg_hint: AcceptDialog
+var _dlg_solution: AcceptDialog
+var _confirm_restart: ConfirmationDialog
 
 
 func _ready() -> void:
 	_build_mission_panel()
 	_build_log_panel()
+	_build_select_panel()
 	_build_done_panel()
+	_build_dialogs()
 	ChecklistManager.item_changed.connect(_on_item_changed)
-	ChecklistManager.list_reset.connect(_refresh_all)
+	ChecklistManager.list_reset.connect(_rebuild_rows)
 	AlarmManager.event_added.connect(_on_event)
 	PLCBridge.online_changed.connect(_on_online)
 	MissionManager.mission_completed.connect(_on_completed)
 	MissionManager.mission_reset.connect(func() -> void: _done_panel.visible = false)
+	MissionManager.program_state.connect(_on_program_state)
 	for e in AlarmManager.events:
 		_on_event(e)
-	_refresh_all()
 	_on_online(PLCBridge.online)
+	_open_selector()
+	for arg in OS.get_cmdline_user_args():   # p. ej.: Godot.exe --path . -- --mission=m01b_find_bug
+		if arg.begins_with("--mission="):
+			_select(arg.trim_prefix("--mission="))
+			_start_selected.call_deferred()
 
 
 func set_cabinet_view(on: bool) -> void:
 	_log_panel.visible = not on
 
 
-# ------------------------------------------------------------------ paneles
-func _panel(preset: int) -> VBoxContainer:
+# ------------------------------------------------------------------ helpers
+func _panel_at(preset: int) -> VBoxContainer:
 	var p := PanelContainer.new()
 	add_child(p)
 	p.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_KEEP_SIZE, 16)
@@ -62,31 +88,115 @@ func _label(parent: Node, text := "", size := 14, color := Color(0.9, 0.9, 0.9))
 	return l
 
 
+func _button(parent: Node, text: String, cb: Callable, tip := "") -> Button:
+	var b := Button.new()
+	b.text = text
+	b.tooltip_text = tip
+	b.pressed.connect(cb)
+	parent.add_child(b)
+	return b
+
+
+func _rich(parent: Node, size: Vector2) -> RichTextLabel:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.custom_minimum_size = size
+	r.add_theme_font_size_override("normal_font_size", 15)
+	r.add_theme_font_size_override("bold_font_size", 15)
+	r.add_theme_font_size_override("mono_font_size", 14)
+	parent.add_child(r)
+	return r
+
+
+func _dialog(title: String, size: Vector2i) -> AcceptDialog:
+	var d := AcceptDialog.new()
+	d.title = title
+	d.size = size
+	d.ok_button_text = "Cerrar"
+	add_child(d)
+	return d
+
+
+# ------------------------------------------------------------------ panel de misión
 func _build_mission_panel() -> void:
-	var box := _panel(Control.PRESET_TOP_LEFT)
-	box.custom_minimum_size = Vector2(360, 0)
+	var box := _panel_at(Control.PRESET_TOP_LEFT)
+	box.custom_minimum_size = Vector2(380, 0)
 	var head := HBoxContainer.new()
 	box.add_child(head)
-	_label(head, "MISIÓN 01 · Fase 1", 17, Color(1, 0.85, 0.4))
-	_online_badge = _label(head, "", 15)
-	_label(box, "Puesta en marcha de la línea 01", 13, Color(0.8, 0.8, 0.8))
+	_mission_title = _label(head, "Elige una misión", 17, Color(1, 0.85, 0.4))
+	_online_badge = _label(head, "", 14)
+	_program_line = _label(box, "", 12, Color(0.75, 0.85, 1.0))
+	_program_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_program_line.custom_minimum_size = Vector2(380, 0)
+	_rows_box = VBoxContainer.new()
+	_rows_box.add_theme_constant_override("separation", 0)
+	box.add_child(_rows_box)
+	_btn_retry_failed = _button(box, "↻ Repetir pruebas fallidas", func() -> void: MissionManager.retry_tests(true))
+	var row1 := HBoxContainer.new()
+	box.add_child(row1)
+	_button(row1, "☰ Misiones", _open_selector, "Elegir otra misión")
+	_button(row1, "📋 Misión", func() -> void: _open_selector(MissionManager.mission_id), "Ver el encargo y los pasos")
+	_button(row1, "📋 Variables", _show_vars, "Variables que hay que usar y por qué PB_ y CMD_ van separados")
+	var row2 := HBoxContainer.new()
+	box.add_child(row2)
+	_button(row2, "💡 Pista", _show_hint, "Pistas progresivas (3 niveles)")
+	_button(row2, "📖 Solución", _show_solution, "Código solución explicado línea a línea")
+	_button(row2, "⟲ Reiniciar", func() -> void: _confirm_restart.popup_centered(), "Reiniciar la misión desde cero")
+
+
+func _rebuild_rows() -> void:
+	for c in _rows_box.get_children():
+		c.queue_free()
+	_item_rows.clear()
 	for it in ChecklistManager.items:
 		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation", 0)
-		box.add_child(row)
+		_rows_box.add_child(row)
 		var l := _label(row, "", 15)
 		l.tooltip_text = it["hint"]
 		l.mouse_filter = Control.MOUSE_FILTER_STOP
 		var d := _label(row, "", 11, Color(0.65, 0.65, 0.65))
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size = Vector2(380, 0)
 		_item_rows[it["id"]] = {"label": l, "detail": d}
-	_btn_retry_failed = Button.new()
-	_btn_retry_failed.text = "↻ Repetir pruebas fallidas"
-	_btn_retry_failed.pressed.connect(func() -> void: MissionManager.retry_tests(true))
-	box.add_child(_btn_retry_failed)
+		_on_item_changed(it["id"])
+	_update_retry_button()
 
 
+func _on_item_changed(id: String) -> void:
+	var it := ChecklistManager.get_item(id)
+	var row: Dictionary = _item_rows.get(id, {})
+	if row.is_empty() or it.is_empty():
+		return
+	var st: int = it["status"]
+	row["label"].text = "%s  %s  [%s]" % [ICON[st], it["title"], CL.STATUS_TEXT[st]]
+	row["label"].add_theme_color_override("font_color", COLOR[st])
+	row["detail"].text = "     " + (it["detail"] if it["detail"] != "" else it["hint"])
+	_update_retry_button()
+
+
+func _update_retry_button() -> void:
+	var any_failed := false
+	for i in ChecklistManager.items:
+		if i["status"] == CL.Status.FAILED:
+			any_failed = true
+	_btn_retry_failed.visible = any_failed
+
+
+func _on_online(online: bool) -> void:
+	_online_badge.text = "   ● PLC ONLINE" if online else "   ● PLC OFFLINE"
+	_online_badge.add_theme_color_override("font_color", Color(0.35, 1, 0.45) if online else Color(1, 0.35, 0.3))
+
+
+func _on_program_state(state: String, detail: String) -> void:
+	var icon: String = {"loading": "⏳", "ok": "✔", "error": "⚠"}.get(state, "")
+	_program_line.text = "%s %s" % [icon, detail.left(200)]
+	_program_line.add_theme_color_override("font_color", {"loading": Color(1, 0.8, 0.3), "ok": Color(0.5, 1, 0.6)}.get(state, Color(1, 0.5, 0.4)))
+
+
+# ------------------------------------------------------------------ historial
 func _build_log_panel() -> void:
-	var box := _panel(Control.PRESET_TOP_RIGHT)
+	var box := _panel_at(Control.PRESET_TOP_RIGHT)
 	_log_panel = box.get_parent() as PanelContainer
 	_label(box, "HISTORIAL DE EVENTOS", 15, Color(1, 0.85, 0.4))
 	_log = RichTextLabel.new()
@@ -97,6 +207,157 @@ func _build_log_panel() -> void:
 	box.add_child(_log)
 
 
+func _on_event(e: Dictionary) -> void:
+	var col: String = LEVEL_COLOR.get(e["level"], "#d0d0d0")
+	_log.append_text("[color=#8a8a8a]%s[/color] [color=%s]%s[/color]\n" % [e["time"], col, e["text"]])
+
+
+# ------------------------------------------------------------------ selector + briefing
+func _build_select_panel() -> void:
+	_select_panel = PanelContainer.new()
+	add_child(_select_panel)
+	_select_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_select_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_select_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.09, 0.1, 0.13, 0.97)
+	sb.border_color = Color(1, 0.8, 0.3)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(16)
+	_select_panel.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	_select_panel.add_child(v)
+	_label(v, "MODO TÉCNICO — elige tu encargo", 22, Color(1, 0.85, 0.4))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	v.add_child(h)
+	_select_list = VBoxContainer.new()
+	_select_list.custom_minimum_size = Vector2(260, 0)
+	h.add_child(_select_list)
+	_select_text = _rich(h, Vector2(640, 430))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
+	_button(row, "📋 Variables", _show_vars)
+	_button(row, "Cerrar", func() -> void: _select_panel.visible = false)
+	var go := _button(row, "▶ Comenzar misión", _start_selected)
+	go.add_theme_font_size_override("font_size", 18)
+
+
+func _open_selector(preselect := "") -> void:
+	for c in _select_list.get_children():
+		c.queue_free()
+	var first_open := ""
+	var prev_done := true
+	for m in Catalog.MISSIONS:
+		var done := MissionManager.is_completed(m["id"])
+		var locked := not prev_done
+		var stars := "⭐".repeat(MissionManager.stars_of(m["id"])) if done else ""
+		var b := Button.new()
+		b.text = "%s %s  %s%s" % [m["code"], m["title"], stars, "  🔒" if locked else ""]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.disabled = locked and not LEARNING_MODE
+		b.pressed.connect(_select.bind(m["id"]))
+		_select_list.add_child(b)
+		if first_open == "" and not done:
+			first_open = m["id"]
+		prev_done = done
+	_select(preselect if preselect != "" else (first_open if first_open != "" else Catalog.MISSIONS[0]["id"]))
+	_select_panel.visible = true
+
+
+func _select(id: String) -> void:
+	_select_id = id
+	var m := Catalog.get_mission(id)
+	var t := "[font_size=20][b]%s — %s[/b][/font_size]\n\n" % [m["code"], m["title"]]
+	t += "[b]📨 Encargo[/b]\n%s\n\n[b]🎯 Objetivo[/b]\n%s\n\n" % [m["brief"], m["goal"]]
+	t += Catalog.STEPS % Catalog.editor_path(m)
+	t += "\n\n[b]✅ Pruebas que validará el juego[/b]\n"
+	for it in MissionManager.CHECKLISTS[m["checklist"]]:
+		t += "• %s — [color=#9a9a9a]%s[/color]\n" % [it["title"], it["hint"]]
+	if MissionManager.is_completed(id):
+		t += "\n[color=#6cff7a]★ Ya superada (%s). Puedes repetirla cuando quieras.[/color]" % CheckpointManager.get_checkpoint(id).get("saved_at", "")
+	t += "\n\n[i]Pulsa 📋 Variables para ver qué variables usar y por qué PB_ y CMD_ van separados.[/i]"
+	_select_text.clear()
+	_select_text.append_text(t)
+
+
+func _start_selected() -> void:
+	MissionManager.select_mission(_select_id)
+	var m := MissionManager.mission
+	_mission_title.text = "MISIÓN %s · %s" % [m["code"], m["title"]]
+	_select_panel.visible = false
+	_done_panel.visible = false
+	MissionManager.start_mission(true)
+
+
+# ------------------------------------------------------------------ variables / pista / solución
+func _build_dialogs() -> void:
+	_dlg_vars = _dialog("📋 Variables de la misión", Vector2i(900, 600))
+	_rich(_dlg_vars, Vector2(860, 520)).name = "Text"
+	_dlg_hint = _dialog("💡 Pista", Vector2i(640, 260))
+	_rich(_dlg_hint, Vector2(600, 180)).name = "Text"
+	_dlg_solution = _dialog("📖 Solución", Vector2i(980, 620))
+	_rich(_dlg_solution, Vector2(940, 500)).name = "Text"
+	_dlg_solution.add_button("Cargar esta solución en el PLC", true, "load_solution")
+	_dlg_solution.custom_action.connect(_on_solution_action)
+	_confirm_restart = ConfirmationDialog.new()
+	_confirm_restart.title = "Reiniciar misión"
+	_confirm_restart.dialog_text = "Se perderá:\n • el checkpoint de esta misión (si estaba superada)\n • el estado del checklist (todo vuelve a pendiente)\n • el programa del PLC: se vuelve a cargar el programa de PARTIDA\n   (tu código del Editor no se borra: sigue en su carpeta)\n\n¿Reiniciar la misión?"
+	_confirm_restart.ok_button_text = "Reiniciar"
+	_confirm_restart.cancel_button_text = "Cancelar"
+	_confirm_restart.confirmed.connect(func() -> void: MissionManager.restart_mission())
+	add_child(_confirm_restart)
+
+
+func _mission_or_selected() -> Dictionary:
+	if not MissionManager.mission.is_empty():
+		return MissionManager.mission
+	return Catalog.get_mission(_select_id)
+
+
+func _show_vars() -> void:
+	var m := _mission_or_selected()
+	var t := "[b]Variables declaradas en el programa (%s)[/b]\n\n" % m.get("code", "")
+	t += "[table=4][cell][b]Nombre[/b]  [/cell][cell][b]Tipo[/b]  [/cell][cell][b]Dirección[/b]  [/cell][cell][b]Para qué sirve[/b][/cell]"
+	for v in Catalog.vars_for(m):
+		t += "[cell][code]%s[/code]  [/cell][cell]%s  [/cell][cell][code]%s[/code]  [/cell][cell]%s[/cell]" % v
+	t += "[/table]\n\n" + Catalog.PB_VS_CMD
+	var r: RichTextLabel = _dlg_vars.get_node("Text")
+	r.clear()
+	r.append_text(t)
+	_dlg_vars.popup_centered()
+
+
+func _show_hint() -> void:
+	if MissionManager.mission.is_empty():
+		return
+	var h := MissionManager.use_hint()
+	var r: RichTextLabel = _dlg_hint.get_node("Text")
+	r.clear()
+	r.append_text("[b]Pista %d de %d[/b]\n\n%s" % [MissionManager.hints_used, MissionManager.mission["hints"].size(), h])
+	_dlg_hint.popup_centered()
+
+
+func _show_solution() -> void:
+	var m := _mission_or_selected()
+	if m.is_empty():
+		return
+	MissionManager.see_solution()
+	var t := "[b]%s — %s: solución[/b]\n\n[b]Explicación línea a línea[/b]\n" % [m["code"], m["title"]]
+	for line in m["explain"]:
+		t += "• %s\n" % line
+	t += "\n[b]Código completo[/b] ([code]plc/missions/%s/solution.st[/code])\n[code]%s[/code]" % [m["id"], Catalog.solution_code(m).replace("[", "[lb]")]
+	var r: RichTextLabel = _dlg_solution.get_node("Text")
+	r.clear()
+	r.append_text(t)
+	_dlg_solution.popup_centered()
+
+
+# ------------------------------------------------------------------ misión superada
 func _build_done_panel() -> void:
 	_done_panel = PanelContainer.new()
 	add_child(_done_panel)
@@ -119,65 +380,44 @@ func _build_done_panel() -> void:
 	_done_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 10)
 	box.add_child(row)
-	var b_close := Button.new()
-	b_close.text = "Seguir"
-	b_close.pressed.connect(func() -> void: _done_panel.visible = false)
-	row.add_child(b_close)
-	var b_retry := Button.new()
-	b_retry.text = "↻ Repetir prueba"
-	b_retry.tooltip_text = "Vuelve a ejecutar todas las comprobaciones. El checkpoint se conserva."
-	b_retry.pressed.connect(func() -> void: MissionManager.retry_tests(false))
-	row.add_child(b_retry)
-	var b_restart := Button.new()
-	b_restart.text = "⟲ Reiniciar misión"
-	b_restart.pressed.connect(func() -> void: _confirm.popup_centered())
-	row.add_child(b_restart)
+	_button(row, "Seguir aquí", func() -> void: _done_panel.visible = false)
+	_btn_next = _button(row, "▶ Siguiente misión", _next_mission)
+	_button(row, "↻ Repetir prueba", func() -> void: MissionManager.retry_tests(false), "Vuelve a validar todo; el checkpoint se conserva")
+	_button(row, "⟲ Reiniciar misión", func() -> void: _confirm_restart.popup_centered())
+	_button(row, "☰ Misiones", _done_to_selector)
 	_done_panel.visible = false
 
-	_confirm = ConfirmationDialog.new()
-	_confirm.title = "Reiniciar misión"
-	_confirm.dialog_text = "Se perderá:\n • el checkpoint \"Misión 01 superada\"\n • el estado del checklist (todo vuelve a pendiente)\n\nEl programa del PLC y el cableado no cambian.\n¿Reiniciar la misión?"
-	_confirm.ok_button_text = "Reiniciar"
-	_confirm.cancel_button_text = "Cancelar"
-	_confirm.confirmed.connect(func() -> void: MissionManager.restart_mission())
-	add_child(_confirm)
 
-
-# ------------------------------------------------------------------ eventos
-func _on_item_changed(id: String) -> void:
-	var it := ChecklistManager.get_item(id)
-	var row: Dictionary = _item_rows.get(id, {})
-	if row.is_empty():
-		return
-	var st: int = it["status"]
-	row["label"].text = "%s  %s  [%s]" % [ICON[st], it["title"], CL.STATUS_TEXT[st]]
-	row["label"].add_theme_color_override("font_color", COLOR[st])
-	row["detail"].text = "     " + (it["detail"] if it["detail"] != "" else it["hint"])
-	var any_failed := false
-	for i in ChecklistManager.items:
-		if i["status"] == CL.Status.FAILED:
-			any_failed = true
-	_btn_retry_failed.visible = any_failed
-
-
-func _refresh_all() -> void:
-	for it in ChecklistManager.items:
-		_on_item_changed(it["id"])
-
-
-func _on_event(e: Dictionary) -> void:
-	var col: String = LEVEL_COLOR.get(e["level"], "#d0d0d0")
-	_log.append_text("[color=#8a8a8a]%s[/color] [color=%s]%s[/color]\n" % [e["time"], col, e["text"]])
-
-
-func _on_online(online: bool) -> void:
-	_online_badge.text = "   ● PLC ONLINE" if online else "   ● PLC OFFLINE"
-	_online_badge.add_theme_color_override("font_color", Color(0.35, 1, 0.45) if online else Color(1, 0.35, 0.3))
-
-
-func _on_completed(_id: String, restored: bool) -> void:
-	_done_text.text = ("Restaurada desde el checkpoint del %s" if restored else "Checkpoint guardado (%s)") % MissionManager.checkpoint_time
-	_done_text.text += "\nTodas las pruebas funcionales superadas: la línea 01 arranca, se mantiene, para y señaliza bien."
+func _on_completed(id: String, _restored: bool) -> void:
+	var m := Catalog.get_mission(id)
+	_done_text.text = "%s — %s\n%s\nCheckpoint guardado (%s)" % [m["code"], m["title"], "⭐".repeat(MissionManager.stars), MissionManager.checkpoint_time]
+	var idx := _index_of(id)
+	_btn_next.visible = idx >= 0 and idx < Catalog.MISSIONS.size() - 1
 	_done_panel.visible = true
+
+
+func _next_mission() -> void:
+	var idx := _index_of(MissionManager.mission_id)
+	_done_panel.visible = false
+	if idx >= 0 and idx < Catalog.MISSIONS.size() - 1:
+		_open_selector(Catalog.MISSIONS[idx + 1]["id"])
+
+
+func _index_of(id: String) -> int:
+	for i in Catalog.MISSIONS.size():
+		if Catalog.MISSIONS[i]["id"] == id:
+			return i
+	return -1
+
+
+func _done_to_selector() -> void:
+	_done_panel.visible = false
+	_open_selector()
+
+
+func _on_solution_action(action: StringName) -> void:
+	if action == &"load_solution":
+		MissionManager.load_solution_into_plc()
+		_dlg_solution.hide()

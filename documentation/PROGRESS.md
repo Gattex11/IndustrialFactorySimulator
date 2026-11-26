@@ -14,11 +14,20 @@ Seguimiento de los hitos del [documento de jugabilidad](GAMEPLAY_ROADMAP.md) (se
 
 **Resultado:** ✅ Misión 01 · Fase 1 jugable (26/11/2026). Probada contra el PLC real: con `01_start_stop` se supera; con un programa sin autorretención la prueba "Autorretención" falla con su explicación.
 
+## Modo técnico (26/11/2026)
+
+- [x] Selector de misiones con briefing (encargo, objetivo, pasos, pruebas). Las pruebas empiezan al pulsar **▶ Comenzar misión**.
+- [x] Misiones 01-B, 01-A, 01-C, 01-D y 02 en `plc/missions/` (programa de partida + solución + README).
+- [x] La pasarela carga el programa de partida / la solución en el PLC (`load_program`).
+- [x] Panel **📋 Variables** + explicación PB_ vs CMD_ · **💡 Pista** (3 niveles) · **📖 Solución** explicada.
+- [x] Estrellas preparadas (`STARS_ENABLED := false`): por ahora siempre ⭐⭐⭐.
+- [x] Checkpoint por misión; "Reiniciar misión" siempre visible; tras un Upload las pruebas fallidas se repiten solas.
+
 ## HITO B — TON y diagnóstico
 
 - [ ] Sensor de caja.
 - [x] TON ejecutado en OpenPLC — `plc/programs/02_start_warning`.
-- [~] Visualizar IN, PT, ET y Q — ET en el HUD (cuenta atrás); falta un panel IN/PT/ET/Q.
+- [~] Visualizar IN, PT, ET y Q — ET en el HUD (cuenta atrás); falta un panel IN/PT/ET/Q. Misión 02 valida el TON (aviso, no antes de 2,5 s, arranca a los 3 s, STOP cancela).
 - [x] Piloto de aviso — H2 baliza ámbar.
 - [x] Historial de eventos — `AlarmManager` (panel "HISTORIAL DE EVENTOS").
 - [ ] Fallos de sensor y temporizador.
