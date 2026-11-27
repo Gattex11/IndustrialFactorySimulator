@@ -6,6 +6,7 @@ const CL := preload("res://scripts/core/checklist_manager.gd")
 const Catalog := preload("res://scripts/core/mission_catalog.gd")
 const EditorLauncher := preload("res://scripts/core/editor_launcher.gd")
 const EnvReader := preload("res://scripts/core/env_reader.gd")
+const Lab := preload("res://scripts/core/lab_launcher.gd")
 
 ## Modo aprendizaje: todas las misiones se pueden elegir (las no desbloqueadas muestran 🔒 como aviso).
 const LEARNING_MODE := true
@@ -47,6 +48,12 @@ var _dlg_hint: AcceptDialog
 var _dlg_solution: AcceptDialog
 var _confirm_restart: ConfirmationDialog
 var _ask_fresh: ConfirmationDialog
+var _lab_panel: PanelContainer
+var _lab_rows: VBoxContainer
+var _lab_msg: Label
+var _lab_check_t := 0.0
+var _lab_dismissed := false
+var _startup_t := 0.0
 
 
 func _ready() -> void:
@@ -56,6 +63,8 @@ func _ready() -> void:
 	_build_done_panel()
 	_build_dialogs()
 	_build_credentials_panel()
+	_build_lab_panel()
+	MissionManager.lab_problem.connect(func(_r: String) -> void: _open_lab_panel())
 	PLCBridge.login_result.connect(_on_login_result)
 	ChecklistManager.item_changed.connect(_on_item_changed)
 	ChecklistManager.list_reset.connect(_rebuild_rows)
@@ -67,6 +76,7 @@ func _ready() -> void:
 	for e in AlarmManager.events:
 		_on_event(e)
 	_on_online(PLCBridge.online)
+	PLCBridge.online_changed.connect(_on_online_lab)
 	_open_selector()   # lo primero al entrar: la misión. El acceso al PLC está en 🛠️ Abrir OpenPLC Editor
 	for arg in OS.get_cmdline_user_args():   # p. ej.: Godot.exe --path . -- --mission=m01b_find_bug
 		if arg == "--editor-panel":   # solo para capturas/pruebas: muestra el panel sin lanzar el Editor
@@ -140,6 +150,9 @@ func _build_mission_panel() -> void:
 	box.add_child(head)
 	_mission_title = _label(head, "Elige una misión", 17, Color(1, 0.85, 0.4))
 	_online_badge = _label(head, "", 14)
+	_online_badge.mouse_filter = Control.MOUSE_FILTER_STOP
+	_online_badge.tooltip_text = "Estado del laboratorio (Runtime, pasarela, PLC) — haz clic"
+	_online_badge.gui_input.connect(_on_badge_input)
 	_program_line = _label(box, "", 12, Color(0.75, 0.85, 1.0))
 	_program_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_program_line.custom_minimum_size = Vector2(380, 0)
@@ -203,12 +216,12 @@ func _update_retry_button() -> void:
 
 
 func _on_online(online: bool) -> void:
-	_online_badge.text = "   ● PLC ONLINE" if online else "   ● PLC OFFLINE"
+	_online_badge.text = "   ● PLC ONLINE" if online else "   ● PLC OFFLINE  ⓘ"
 	_online_badge.add_theme_color_override("font_color", Color(0.35, 1, 0.45) if online else Color(1, 0.35, 0.3))
 
 
 func _on_program_state(state: String, detail: String) -> void:
-	var icon: String = {"loading": "⏳", "ok": "✔", "error": "⚠"}.get(state, "")
+	var icon: String = {"loading": "⏳", "ok": "✔", "error": "⚠", "waiting": "🔌"}.get(state, "")
 	_program_line.text = "%s %s" % [icon, detail.left(200)]
 	_program_line.add_theme_color_override("font_color", {"loading": Color(1, 0.8, 0.3), "ok": Color(0.5, 1, 0.6)}.get(state, Color(1, 0.5, 0.4)))
 
@@ -669,3 +682,118 @@ func _do_restart() -> void:
 [color=#ffb040][b]OpenPLC Editor:[/b][/color] si estaba abierto, se ha cerrado [b]sin guardar[/b] y se ha vuelto a abrir. Abre el proyecto con [b]Open[/b] (o desde Recientes) y pega la ruta (ya copiada): verás el código de partida." % Catalog.relative_path(MissionManager.mission))
 	_dlg_hint.title = "⟲ Misión reiniciada"
 	_dlg_hint.popup_centered()
+
+
+# ------------------------------------------------------------------ estado del laboratorio
+func _build_lab_panel() -> void:
+	_lab_panel = PanelContainer.new()
+	add_child(_lab_panel)
+	_lab_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_lab_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_lab_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.11, 0.14, 0.97)
+	sb.border_color = Color(1, 0.45, 0.35)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(18)
+	_lab_panel.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	v.custom_minimum_size = Vector2(700, 0)
+	_lab_panel.add_child(v)
+	_label(v, "🔌 Estado del laboratorio", 22, Color(1, 0.85, 0.4))
+	var intro := _label(v, "Para jugar hacen falta 3 piezas encendidas en tu PC. Si reinicias el ordenador, se apagan: arráncalas aquí (primero el Runtime, luego la pasarela).", 13, Color(0.8, 0.8, 0.8))
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lab_rows = VBoxContainer.new()
+	_lab_rows.add_theme_constant_override("separation", 6)
+	v.add_child(_lab_rows)
+	_lab_msg = _label(v, "", 13, Color(1, 0.8, 0.4))
+	_lab_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
+	_button(row, "▶ Arrancar OpenPLC Runtime", _start_runtime)
+	_button(row, "▶ Arrancar pasarela", _start_gateway)
+	_button(row, "🔄 Reintentar", _refresh_lab)
+	_button(row, "Cerrar", _close_lab_panel)
+	_lab_panel.visible = false
+
+
+func _open_lab_panel() -> void:
+	_refresh_lab()
+	_lab_panel.visible = true
+
+
+func _lab_line(ok: bool, title: String, what: String) -> void:
+	var h := VBoxContainer.new()
+	h.add_theme_constant_override("separation", 0)
+	_lab_rows.add_child(h)
+	_label(h, "%s  %s" % ["✅" if ok else "❌", title], 16, Color(0.4, 1, 0.5) if ok else Color(1, 0.45, 0.35))
+	var d := _label(h, "      " + what, 12, Color(0.7, 0.7, 0.7))
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+func _refresh_lab() -> void:
+	for c in _lab_rows.get_children():
+		c.queue_free()
+	var rt := Lab.is_port_open(Lab.PORT_RUNTIME)
+	var gw := PLCBridge.is_gateway_connected() or Lab.is_port_open(Lab.PORT_GATEWAY)
+	var plc := PLCBridge.online
+	_lab_line(rt, "OpenPLC Runtime (el PLC virtual) — puerto 8443",
+		"Ejecuta tu programa. Se arranca con «▶ Arrancar OpenPLC Runtime» (o menú Inicio → Start OpenPLC Runtime). Abre una consola: no la cierres. Solo uno a la vez.")
+	_lab_line(gw, "Pasarela Python — ws://localhost:8765",
+		"Une el juego con el PLC (Modbus) y carga los programas de las misiones. Se arranca con «▶ Arrancar pasarela» (lanzar_demo.bat): abre una ventana que no debes cerrar.")
+	_lab_line(plc, "PLC respondiendo (Modbus 502, datos en vivo)",
+		"Se pone en verde solo cuando las dos piezas de arriba funcionan y hay un programa cargado. Al cargar una misión tarda ~20 s.")
+	if rt and gw and plc:
+		_lab_msg.text = "✔ Todo listo. Si la misión estaba esperando, el programa se carga solo."
+		_lab_msg.add_theme_color_override("font_color", Color(0.5, 1, 0.6))
+	elif not rt:
+		_lab_msg.text = "Primero arranca el OpenPLC Runtime (tarda unos segundos en abrir el puerto 8443)."
+	elif not gw:
+		_lab_msg.text = "Ahora arranca la pasarela."
+	else:
+		_lab_msg.text = "Runtime y pasarela en marcha: esperando a que el PLC responda… (si acabas de arrancar, espera unos segundos o empieza/reinicia la misión)."
+
+
+func _start_runtime() -> void:
+	var r := Lab.start_runtime()
+	_lab_msg.text = r if r != "" else "⏳ Arrancando el OpenPLC Runtime… (se abre una consola, tarda unos segundos)"
+	if r.begins_with("No encuentro"):
+		_lab_msg.text += "
+Hazlo a mano: menú Inicio → OpenPLC Runtime → Start OpenPLC Runtime (o define OPENPLC_RUNTIME_DIR)."
+	AlarmManager.log_event("▶ Arranque del OpenPLC Runtime solicitado")
+
+
+func _start_gateway() -> void:
+	var r := Lab.start_gateway()
+	_lab_msg.text = r if r != "" else "⏳ Arrancando la pasarela… (se abre una ventana: no la cierres)"
+	AlarmManager.log_event("▶ Arranque de la pasarela solicitado")
+
+
+func _process(delta: float) -> void:
+	_startup_t += delta
+	# Aviso automático solo cuando algo falla: al arrancar el juego sin pasarela.
+	if not _lab_panel.visible and not _lab_dismissed and _startup_t > 4.0 and not PLCBridge.is_gateway_connected():
+		_open_lab_panel()
+	if _lab_panel.visible:
+		_lab_check_t += delta
+		if _lab_check_t > 1.5:
+			_lab_check_t = 0.0
+			_refresh_lab()
+
+
+func _on_badge_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.pressed:
+		_open_lab_panel()
+
+
+func _on_online_lab(o: bool) -> void:
+	if o:
+		_lab_dismissed = false
+
+
+func _close_lab_panel() -> void:
+	_lab_dismissed = true
+	_lab_panel.visible = false
