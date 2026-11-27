@@ -6,6 +6,20 @@ Proyecto Godot 4.7 (`project.godot` en esta carpeta). Escena `scenes/main.tscn`,
 OpenPLC Runtime (01_start_stop)  ⇄ Modbus TCP 502 ⇄  python/gateway/gateway.py  ⇄ WebSocket 8765 (JSON) ⇄  Godot
 ```
 
+## ▶ Antes de jugar: encender el laboratorio
+
+El juego necesita **3 piezas encendidas** en tu PC (se apagan al reiniciar el ordenador):
+
+| Pieza | Qué hace | Cómo se enciende |
+|---|---|---|
+| **OpenPLC Runtime** (puerto 8443) | El PLC virtual: ejecuta tu programa | Botón **▶ Arrancar OpenPLC Runtime** del juego, o menú Inicio → *Start OpenPLC Runtime*. **Solo uno a la vez.** |
+| **Pasarela Python** (`ws://localhost:8765`) | Une el juego con el PLC (Modbus) y carga los programas de las misiones | Botón **▶ Arrancar pasarela** del juego, o doble clic en `lanzar_demo.bat` |
+| **PLC respondiendo** (Modbus 502) | Datos en vivo del programa cargado | Se pone en verde solo cuando lo anterior funciona |
+
+Si falta algo, el juego abre solo el panel **🔌 Estado del laboratorio** (✅/❌ por pieza, con su explicación y los botones para arrancarla). También se abre en cualquier momento haciendo clic en **● PLC OFFLINE ⓘ**. Nunca se queda esperando para siempre: si falta la pasarela, la misión espera sin bloquear nada y carga el programa en cuanto conecta; si la carga tarda más de 40 s, se desbloquea y te dice qué revisar.
+
+El Runtime se encuentra solo (registro de Windows, o la variable `OPENPLC_RUNTIME_DIR`); la pasarela es `lanzar_demo.bat` de la raíz del proyecto (ruta relativa).
+
 ## Qué se ve
 
 - Cinta con banda, rodillos, patas y 3 piezas que avanzan y se reciclan.

@@ -7,7 +7,10 @@ extends Node
 signal mission_started(mission_id: String)
 signal mission_completed(mission_id: String, restored: bool)
 signal mission_reset
-signal program_state(state: String, detail: String)   # loading | ok | error
+signal program_state(state: String, detail: String)   # loading | ok | error | waiting
+signal lab_problem(reason: String)                     # falta la pasarela / el Runtime: mostrar "Estado del laboratorio"
+
+const LOAD_TIMEOUT_S := 40.0
 
 const CL := preload("res://scripts/core/checklist_manager.gd")
 const Catalog := preload("res://scripts/core/mission_catalog.gd")
@@ -67,10 +70,12 @@ func _ready() -> void:
 
 
 func _on_gateway(connected: bool) -> void:
-	if connected and _pending_load != "" and phase == Phase.LOADING:
+	if connected and _pending_load != "":
 		var which := _pending_load
 		_pending_load = ""
-		PLCBridge.load_program(mission_id, which)
+		if PLCBridge.load_program(mission_id, which):
+			phase = Phase.LOADING
+			_loading_since = Time.get_ticks_msec() / 1000.0
 
 
 # ------------------------------------------------------------------ API
@@ -103,11 +108,16 @@ func start_mission(load_starter := true) -> void:
 	AlarmManager.log_event("▶ Misión %s — %s" % [mission["code"], mission["title"]], "ok")
 	mission_started.emit(mission_id)
 	if load_starter:
-		phase = Phase.LOADING
-		_loading_since = Time.get_ticks_msec() / 1000.0
-		if not PLCBridge.load_program(mission_id, "starter"):
+		if PLCBridge.load_program(mission_id, "starter"):
+			phase = Phase.LOADING
+			_loading_since = Time.get_ticks_msec() / 1000.0
+		else:
+			# Sin pasarela no se puede cargar: no se bloquea nada ni se cuenta tiempo.
+			# Se cargará sola en cuanto la pasarela conecte.
+			phase = Phase.ACTIVE
 			_pending_load = "starter"
-			program_state.emit("loading", "Esperando a la pasarela para cargar el programa de partida… (¿lanzar_demo.bat?)")
+			program_state.emit("waiting", "Falta la pasarela: el programa de partida se cargará en cuanto conecte (pulsa ● PLC OFFLINE para ver qué falta).")
+			lab_problem.emit("gateway")
 	else:
 		phase = Phase.ACTIVE
 		_begin_tests()
@@ -193,6 +203,7 @@ func _on_program_status(info: Dictionary) -> void:
 		"error":
 			program_state.emit("error", str(info.get("detail", "")))
 			AlarmManager.log_event("Error cargando %s" % which, "alarm")
+			lab_problem.emit("runtime")
 			if phase == Phase.LOADING:
 				phase = Phase.ACTIVE
 				_begin_tests()
@@ -339,6 +350,14 @@ func _on_motor(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	if phase == Phase.LOADING and Time.get_ticks_msec() / 1000.0 - _loading_since > LOAD_TIMEOUT_S:
+		# Nunca esperar indefinidamente: se desbloquea y se explica qué falla.
+		phase = Phase.ACTIVE
+		_settle_t = -1.0
+		program_state.emit("error", "La carga del programa no terminó en %d s (¿OpenPLC Runtime apagado?). Revisa ● PLC OFFLINE y pulsa ⟲ Reiniciar." % int(LOAD_TIMEOUT_S))
+		AlarmManager.log_event("La carga del programa no terminó a tiempo", "alarm")
+		lab_problem.emit("runtime")
+		return
 	if phase != Phase.ACTIVE or not PLCBridge.online:
 		return
 	var motor := SignalManager.is_on("motor")
