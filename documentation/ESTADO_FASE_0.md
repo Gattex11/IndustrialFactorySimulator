@@ -10,7 +10,7 @@
 | Preparar Visual Studio Code / Antigravity | ✅ Hecho | VS Code 1.144.0 · Antigravity instalado |
 | Instalar Godot 4 | ✅ Hecho | Godot 4.7.2 stable en `D:\Godot\Godot.exe` (no está en el PATH) |
 | Configurar Git y GitHub | ✅ Hecho | Repo privado https://github.com/Gattex11/IndustrialFactorySimulator (rama `main`) |
-| Preparar el proyecto de Supabase | ✅ Hecho | Proyecto `nhgyzxoetbvsygjprzur` (eu-west-1). Ver `database/documentation/SUPABASE.md` |
+| Preparar el proyecto de Supabase | ✅ Hecho | Proyecto creado (eu-west-1). Ver `database/documentation/SUPABASE.md` |
 | Comprobar la integración existente entre Supabase y n8n | ✅ Hecho | n8n en Railway (`/healthz` OK), conectado a Supabase. Ver `n8n/README.md` |
 | Organizar la estructura de directorios | ✅ Hecho | Estructura creada con README, ROADMAP y .gitignore |
 
