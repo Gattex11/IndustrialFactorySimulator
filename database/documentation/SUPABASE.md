@@ -3,10 +3,10 @@
 | Dato | Valor |
 |---|---|
 | Proyecto | `industrial-factory-simulator` |
-| Ref | `nhgyzxoetbvsygjprzur` |
+| Ref | `(SUPABASE_PROJECT_REF del .env local)` |
 | Región | `eu-west-1` (Irlanda) |
-| URL de la API | https://nhgyzxoetbvsygjprzur.supabase.co |
-| Panel | https://supabase.com/dashboard/project/nhgyzxoetbvsygjprzur |
+| URL de la API | https://<project-ref>.supabase.co |
+| Panel | https://supabase.com/dashboard/project/<project-ref> |
 
 ## Variables de entorno
 

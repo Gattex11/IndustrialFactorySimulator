@@ -10,7 +10,7 @@
 | OpenPLC Editor | 4.3.5 (14/11/2026) | `OpenPLC.Editor_4.3.5.exe` | 144 MB | https://github.com/Autonomy-Logic/openplc-editor/releases/tag/v4.3.5 |
 | OpenPLC Runtime v4 | 4.3.2 (02/11/2026) | `OpenPLC_Runtime_4.3.2_Setup.exe` | 228 MB | https://github.com/Autonomy-Logic/openplc-runtime/releases/tag/v4.3.2 |
 
-Instaladores guardados en: `C:\Users\PC\Downloads\OpenPLC_v4_instaladores\`
+Instaladores guardados en: `%USERPROFILE%\Downloads\OpenPLC_v4_instaladores\`
 
 ## Verificación de integridad (SHA-256)
 
@@ -62,7 +62,7 @@ docker run -d --name openplc-runtime \
 
 | Componente | Ruta |
 |---|---|
-| Editor (ejecutable) | `C:\Users\PC\AppData\Local\Programs\OpenPLC Editor\OpenPLC Editor.exe` |
+| Editor (ejecutable) | `%LOCALAPPDATA%\Programs\OpenPLC Editor\OpenPLC Editor.exe` |
 | Editor (accesos directos) | Escritorio y menú Inicio → "OpenPLC Editor" |
 | Runtime (instalación) | `D:\VIDEOJOC PLC\OpenPLC Runtime\` |
 | Runtime (código, `VERSION` = v4.3.2) | `D:\VIDEOJOC PLC\OpenPLC Runtime\openplc-runtime\` |
